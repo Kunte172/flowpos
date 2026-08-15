@@ -4,6 +4,7 @@ services:
     runtime: node
     rootDir: server
     region: singapore
+    plan: free
     buildCommand: npm ci && npm run db:generate && npm test && npm run db:deploy
     startCommand: npm start
     healthCheckPath: /api/health
