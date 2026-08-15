@@ -1,0 +1,106 @@
+import { Router } from "express";
+import { z } from "zod";
+import { PERMISSIONS } from "../config/rbac.js";
+import { prisma } from "../lib/prisma.js";
+import { asyncHandler } from "../middleware/async-handler.js";
+import { authenticate } from "../middleware/authenticate.js";
+import { authorizeAnyPermission, authorizePermission } from "../middleware/authorize.js";
+import { HttpError } from "../utils/http-error.js";
+import { calculateProductPricing } from "../utils/pricing.js";
+import { writeAudit } from "../services/audit.service.js";
+
+const router = Router();
+const productSchema = z.object({
+  sku: z.string().trim().min(2).max(40).transform((value) => value.toUpperCase()),
+  name: z.string().trim().min(2).max(160),
+  category: z.string().trim().min(2).max(80),
+  supplierName: z.string().trim().min(2).max(160),
+  supplierPhone: z.string().trim().max(30).optional().nullable().transform((value) => value || null),
+  listPrice: z.union([z.coerce.number().int().min(1).max(2_000_000_000), z.null()]).optional().default(null),
+  purchaseDiscountPercent: z.coerce.number().min(0).max(100).optional().default(0),
+  purchasePrice: z.coerce.number().int().min(0).max(2_000_000_000),
+  saleDiscountPercent: z.coerce.number().min(0).max(100).optional().default(0),
+  price: z.coerce.number().int().min(0).max(2_000_000_000),
+  stock: z.coerce.number().int().min(0).max(10_000_000),
+  unit: z.string().trim().min(1).max(30),
+  minStock: z.coerce.number().int().min(0).max(10_000_000),
+});
+const productUpdateSchema = productSchema.partial().refine(
+  (value) => Object.keys(value).length > 0,
+  "Không có dữ liệu sản phẩm cần cập nhật.",
+);
+const productImportSchema = z.object({
+  products: z.array(productSchema).min(1).max(1_000),
+});
+
+router.use(authenticate);
+
+router.get("/", authorizeAnyPermission(PERMISSIONS.POS_USE, PERMISSIONS.INVENTORY_VIEW, PERMISSIONS.REPORTS_VIEW), asyncHandler(async (req, res) => {
+  const products = await prisma.product.findMany({
+    where: { storeId: req.auth.user.storeId, isActive: true },
+    orderBy: [{ category: "asc" }, { name: "asc" }],
+  });
+  res.json({ products });
+}));
+
+router.post("/", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
+  const input = productSchema.parse(req.body);
+  const product = await prisma.product.create({ data: { ...input, ...calculateProductPricing(input), storeId: req.auth.user.storeId } });
+  await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_CREATE", entityType: "Product", entityId: product.id, details: { sku: product.sku, name: product.name } });
+  res.status(201).json({ product });
+}));
+
+router.post("/import", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
+  const input = productImportSchema.parse(req.body);
+  const skus = input.products.map((product) => product.sku);
+  const duplicateSkus = [...new Set(skus.filter((sku, index) => skus.indexOf(sku) !== index))];
+  if (duplicateSkus.length) {
+    throw new HttpError(422, `File Excel có mã sản phẩm trùng: ${duplicateSkus.slice(0, 5).join(", ")}.`);
+  }
+
+  const storeId = req.auth.user.storeId;
+  const existing = await prisma.product.findMany({
+    where: { storeId, sku: { in: skus } },
+    select: { sku: true },
+  });
+  const existingSkus = new Set(existing.map((product) => product.sku));
+
+  await prisma.$transaction(input.products.map((product) => prisma.product.upsert({
+    where: { storeId_sku: { storeId, sku: product.sku } },
+    update: { ...product, ...calculateProductPricing(product), isActive: true },
+    create: { ...product, ...calculateProductPricing(product), storeId },
+  })));
+
+  await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_IMPORT", entityType: "Product", details: { total: input.products.length } });
+
+  res.json({
+    summary: {
+      total: input.products.length,
+      created: input.products.filter((product) => !existingSkus.has(product.sku)).length,
+      updated: input.products.filter((product) => existingSkus.has(product.sku)).length,
+    },
+  });
+}));
+
+router.patch("/:id", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
+  const input = productUpdateSchema.parse(req.body);
+  const current = await prisma.product.findFirst({ where: { id: req.params.id, storeId: req.auth.user.storeId } });
+  if (!current) throw new HttpError(404, "Không tìm thấy vật tư.");
+  const pricing = calculateProductPricing({ ...current, ...input });
+  const product = await prisma.product.update({ where: { id: current.id }, data: { ...input, ...pricing } });
+  await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_UPDATE", entityType: "Product", entityId: product.id, details: { sku: product.sku, name: product.name } });
+  res.json({ product });
+}));
+
+router.delete("/:id", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
+  const current = await prisma.product.findFirst({
+    where: { id: req.params.id, storeId: req.auth.user.storeId, isActive: true },
+  });
+  if (!current) throw new HttpError(404, "Không tìm thấy vật tư.");
+
+  await prisma.product.update({ where: { id: current.id }, data: { isActive: false } });
+  await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_DELETE", entityType: "Product", entityId: current.id, details: { sku: current.sku, name: current.name } });
+  res.status(204).send();
+}));
+
+export default router;

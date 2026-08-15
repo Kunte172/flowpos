@@ -1,0 +1,2 @@
+# Không chỉnh sửa tệp này thủ công sau khi đã triển khai migration.
+provider = "postgresql"

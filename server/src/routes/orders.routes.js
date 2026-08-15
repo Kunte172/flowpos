@@ -1,0 +1,234 @@
+import crypto from "node:crypto";
+import { Prisma } from "@prisma/client";
+import { Router } from "express";
+import { z } from "zod";
+import { PERMISSIONS } from "../config/rbac.js";
+import { prisma } from "../lib/prisma.js";
+import { asyncHandler } from "../middleware/async-handler.js";
+import { authenticate } from "../middleware/authenticate.js";
+import { authorizePermission } from "../middleware/authorize.js";
+import { HttpError } from "../utils/http-error.js";
+import { publicOrder } from "../utils/order.js";
+import { writeAudit } from "../services/audit.service.js";
+
+const router = Router();
+const statuses = ["Đang xử lý", "Đang giao", "Đã thanh toán", "Đã hủy"];
+const checkoutSchema = z.object({
+  requestKey: z.string().trim().min(16).max(100),
+  customerId: z.string().trim().min(1).optional().nullable(),
+  customer: z.string().trim().max(160).optional().default("Khách lẻ"),
+  customerPhone: z.string().trim().max(30).optional().nullable(),
+  channel: z.string().trim().min(2).max(60).default("Tại quầy"),
+  payment: z.string().trim().min(2).max(60),
+  discountType: z.enum(["NONE", "PERCENT", "AMOUNT"]).optional().default("NONE"),
+  discountValue: z.coerce.number().int().min(0).max(2_000_000_000).optional().default(0),
+  items: z.array(z.object({
+    productId: z.string().min(1),
+    quantity: z.coerce.number().int().min(1).max(100_000),
+  })).min(1).max(200),
+});
+
+function createOrderCode() {
+  const date = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+  return `HD-${date}-${crypto.randomInt(100000, 999999)}`;
+}
+
+export function calculateDiscount(subtotal, discountType, discountValue) {
+  if (discountType === "PERCENT" && discountValue > 100) {
+    throw new HttpError(422, "Chiết khấu phần trăm không được vượt quá 100%.");
+  }
+  const discountAmount = discountType === "PERCENT"
+    ? Math.floor((subtotal * discountValue) / 100)
+    : discountType === "AMOUNT"
+      ? Math.min(discountValue, subtotal)
+      : 0;
+  return { discountAmount, total: subtotal - discountAmount };
+}
+
+router.use(authenticate);
+
+router.get("/", authorizePermission(PERMISSIONS.ORDERS_VIEW), asyncHandler(async (req, res) => {
+  const orders = await prisma.order.findMany({
+    where: { storeId: req.auth.user.storeId },
+    include: { items: true },
+    orderBy: { createdAt: "desc" },
+    take: 500,
+  });
+  res.json({ orders: orders.map(publicOrder) });
+}));
+
+router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (req, res) => {
+  const input = checkoutSchema.parse(req.body);
+  const storeId = req.auth.user.storeId;
+  const previous = await prisma.order.findFirst({ where: { storeId, requestKey: input.requestKey }, include: { items: true } });
+  if (previous) return res.json({ order: publicOrder(previous), repeated: true });
+  const productIds = [...new Set(input.items.map((item) => item.productId))];
+
+  let order;
+  try {
+    order = await prisma.$transaction(async (tx) => {
+    const products = await tx.product.findMany({
+      where: { id: { in: productIds }, storeId, isActive: true },
+    });
+    if (products.length !== productIds.length) throw new HttpError(404, "Một hoặc nhiều vật tư không còn tồn tại.");
+
+    const productMap = new Map(products.map((product) => [product.id, product]));
+    const lines = input.items.map((item) => {
+      const product = productMap.get(item.productId);
+      if (product.stock < item.quantity) throw new HttpError(409, `${product.name} chỉ còn ${product.stock} ${product.unit}.`);
+      return { product, quantity: item.quantity, subtotal: product.price * item.quantity };
+    });
+    const subtotal = lines.reduce((sum, line) => sum + line.subtotal, 0);
+    const { discountAmount, total } = calculateDiscount(subtotal, input.discountType, input.discountValue);
+
+    for (const line of lines) {
+      const updated = await tx.product.updateMany({
+        where: { id: line.product.id, storeId, stock: { gte: line.quantity } },
+        data: { stock: { decrement: line.quantity } },
+      });
+      if (updated.count !== 1) throw new HttpError(409, `Tồn kho ${line.product.name} vừa thay đổi. Vui lòng thử lại.`);
+    }
+
+    let customerName = input.customer || "Khách lẻ";
+    let customer = null;
+    if (input.customerId) {
+      customer = await tx.customer.findFirst({ where: { id: input.customerId, storeId } });
+      if (!customer) throw new HttpError(404, "Khách hàng đã chọn không còn tồn tại.");
+      customerName = customer.name;
+      customer = await tx.customer.update({ where: { id: customer.id }, data: { totalSpent: { increment: total }, orderCount: { increment: 1 } } });
+    } else if (input.customerPhone) {
+      customer = await tx.customer.findFirst({ where: { storeId, phone: input.customerPhone } });
+      customer = customer
+        ? await tx.customer.update({ where: { id: customer.id }, data: { name: customerName, totalSpent: { increment: total }, orderCount: { increment: 1 } } })
+        : await tx.customer.create({ data: { storeId, name: customerName, phone: input.customerPhone, totalSpent: total, orderCount: 1 } });
+    } else if (customerName !== "Khách lẻ") {
+      customer = await tx.customer.findFirst({ where: { storeId, name: customerName }, orderBy: { updatedAt: "desc" } });
+      customer = customer
+        ? await tx.customer.update({ where: { id: customer.id }, data: { totalSpent: { increment: total }, orderCount: { increment: 1 } } })
+        : await tx.customer.create({ data: { storeId, name: customerName, totalSpent: total, orderCount: 1 } });
+    }
+
+    const createdOrder = await tx.order.create({
+      data: {
+        code: createOrderCode(),
+        storeId,
+        requestKey: input.requestKey,
+        customerId: customer?.id,
+        customerName,
+        subtotal,
+        discountType: input.discountType,
+        discountValue: input.discountType === "NONE" ? 0 : input.discountValue,
+        discountAmount,
+        total,
+        channel: input.channel,
+        payment: input.payment,
+        status: "Đã thanh toán",
+        createdById: req.auth.user.id,
+        items: {
+          create: lines.map((line) => ({
+            productId: line.product.id,
+            productName: line.product.name,
+            purchasePrice: line.product.purchasePrice,
+            price: line.product.price,
+            quantity: line.quantity,
+            subtotal: line.subtotal,
+          })),
+        },
+      },
+      include: { items: true },
+    });
+    await writeAudit(tx, { user: req.auth.user, action: "ORDER_CREATE", entityType: "Order", entityId: createdOrder.code, details: { total, customerName, payment: input.payment } });
+    return createdOrder;
+    }, { isolationLevel: "Serializable" });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const repeated = await prisma.order.findFirst({ where: { storeId, requestKey: input.requestKey }, include: { items: true } });
+      if (repeated) return res.json({ order: publicOrder(repeated), repeated: true });
+    }
+    throw error;
+  }
+
+  res.status(201).json({ order: publicOrder(order), repeated: false });
+}));
+
+router.patch("/:code/status", authorizePermission(PERMISSIONS.ORDERS_UPDATE), asyncHandler(async (req, res) => {
+  const { status } = z.object({ status: z.enum(statuses) }).parse(req.body);
+  const current = await prisma.order.findFirst({
+    where: { code: req.params.code, storeId: req.auth.user.storeId },
+    include: { items: true },
+  });
+  if (!current) throw new HttpError(404, "Không tìm thấy đơn hàng.");
+  if (current.status === status) return res.json({ order: publicOrder(current) });
+
+  const order = await prisma.$transaction(async (tx) => {
+    const canceling = status === "Đã hủy" && current.status !== "Đã hủy";
+    const restoring = current.status === "Đã hủy" && status !== "Đã hủy";
+
+    if (canceling) {
+      for (const item of current.items) {
+        await tx.product.update({ where: { id: item.productId }, data: { stock: { increment: item.quantity } } });
+      }
+    }
+    if (restoring) {
+      for (const item of current.items) {
+        const result = await tx.product.updateMany({
+          where: { id: item.productId, storeId: req.auth.user.storeId, stock: { gte: item.quantity } },
+          data: { stock: { decrement: item.quantity } },
+        });
+        if (result.count !== 1) throw new HttpError(409, `Không đủ tồn kho để khôi phục đơn ${current.code}.`);
+      }
+    }
+
+    const factor = canceling ? -1 : restoring ? 1 : 0;
+    if (factor !== 0 && current.customerId) {
+      await tx.customer.update({
+        where: { id: current.customerId },
+        data: { totalSpent: { increment: current.total * factor }, orderCount: { increment: factor } },
+      });
+    }
+    const updatedOrder = await tx.order.update({ where: { id: current.id }, data: { status }, include: { items: true } });
+    await writeAudit(tx, { user: req.auth.user, action: "ORDER_STATUS_UPDATE", entityType: "Order", entityId: current.code, details: { from: current.status, to: status } });
+    return updatedOrder;
+  }, { isolationLevel: "Serializable" });
+
+  res.json({ order: publicOrder(order) });
+}));
+
+router.delete("/:code", authorizePermission(PERMISSIONS.ORDERS_DELETE), asyncHandler(async (req, res) => {
+  const current = await prisma.order.findFirst({
+    where: { code: req.params.code, storeId: req.auth.user.storeId },
+    include: { items: true },
+  });
+  if (!current) throw new HttpError(404, "Không tìm thấy hóa đơn.");
+
+  await prisma.$transaction(async (tx) => {
+    if (current.status !== "Đã hủy") {
+      for (const item of current.items) {
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { stock: { increment: item.quantity } },
+        });
+      }
+    }
+
+    if (current.customerId && current.status !== "Đã hủy") {
+      const customer = await tx.customer.findUnique({ where: { id: current.customerId } });
+      if (customer) {
+        await tx.customer.update({
+          where: { id: customer.id },
+          data: {
+            totalSpent: Math.max(0, customer.totalSpent - current.total),
+            orderCount: Math.max(0, customer.orderCount - 1),
+          },
+        });
+      }
+    }
+
+    await tx.order.delete({ where: { id: current.id } });
+    await writeAudit(tx, { user: req.auth.user, action: "ORDER_DELETE", entityType: "Order", entityId: current.code, details: { total: current.total, status: current.status } });
+  }, { isolationLevel: "Serializable" });
+
+  res.status(204).send();
+}));
+
+export default router;

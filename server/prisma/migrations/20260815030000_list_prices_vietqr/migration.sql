@@ -1,0 +1,10 @@
+ALTER TABLE "Product"
+ADD COLUMN "listPrice" INTEGER,
+ADD COLUMN "purchaseDiscountPercent" DOUBLE PRECISION NOT NULL DEFAULT 0,
+ADD COLUMN "saleDiscountPercent" DOUBLE PRECISION NOT NULL DEFAULT 0;
+
+ALTER TABLE "Store"
+ADD COLUMN "vietQrBankId" TEXT,
+ADD COLUMN "vietQrAccountNo" TEXT,
+ADD COLUMN "vietQrAccountName" TEXT,
+ADD COLUMN "vietQrTemplate" TEXT NOT NULL DEFAULT 'compact2';

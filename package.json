@@ -1,0 +1,33 @@
+{
+  "name": "flowpos-react18-guide",
+  "private": true,
+  "version": "1.5.1",
+  "engines": {
+    "node": ">=20 <25"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "npm --prefix server run dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "server:start": "npm --prefix server start",
+    "server:db:generate": "npm --prefix server run db:generate",
+    "server:db:migrate": "npm --prefix server run db:migrate",
+    "server:db:update": "npm --prefix server run db:update",
+    "server:test": "npm --prefix server test"
+  },
+  "dependencies": {
+    "framer-motion": "^12.23.24",
+    "lucide-react": "^0.468.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.18",
+    "@vitejs/plugin-react": "^4.7.0",
+    "tailwindcss": "^4.1.18",
+    "vite": "^6.4.1"
+  }
+}

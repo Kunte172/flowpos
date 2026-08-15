@@ -1,0 +1,230 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  MANAGER
+  CASHIER
+  WAREHOUSE
+  ACCOUNTANT
+}
+
+enum StockMovementType {
+  IN
+  OUT
+}
+
+enum DiscountType {
+  NONE
+  PERCENT
+  AMOUNT
+}
+
+model Store {
+  id        String   @id @default(cuid())
+  name      String
+  users     User[]
+  products  Product[]
+  customers Customer[]
+  orders    Order[]
+  stockMovements StockMovement[]
+  stockReceipts StockReceipt[]
+  auditLogs AuditLog[]
+  vietQrBankId String?
+  vietQrAccountNo String?
+  vietQrAccountName String?
+  vietQrTemplate String @default("compact2")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  fullName     String
+  storeName    String
+  storeId      String
+  store        Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  role         UserRole      @default(OWNER)
+  isActive     Boolean       @default(true)
+  sessions     AuthSession[]
+  stockMovements StockMovement[]
+  stockReceipts StockReceipt[]
+  auditLogs AuditLog[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([storeId])
+  @@index([storeId, role])
+}
+
+model AuthSession {
+  id               String    @id @default(cuid())
+  refreshTokenHash String    @unique
+  userAgent        String?
+  ipAddress        String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Product {
+  id        String      @id @default(cuid())
+  storeId   String
+  store     Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  sku       String
+  name      String
+  category  String
+  supplierName String    @default("Chưa cập nhật")
+  supplierPhone String?
+  listPrice Int?
+  purchaseDiscountPercent Float @default(0)
+  purchasePrice Int      @default(0)
+  saleDiscountPercent Float @default(0)
+  price     Int
+  stock     Int         @default(0)
+  unit      String
+  minStock  Int         @default(0)
+  isActive  Boolean     @default(true)
+  orderItems OrderItem[]
+  stockMovements StockMovement[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@unique([storeId, sku])
+  @@index([storeId, isActive])
+}
+
+model Customer {
+  id         String   @id @default(cuid())
+  storeId    String
+  store      Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name       String
+  phone      String?
+  group      String   @default("Khách lẻ")
+  totalSpent Int      @default(0)
+  orderCount Int      @default(0)
+  orders     Order[]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([storeId, name])
+  @@unique([storeId, phone])
+}
+
+model Order {
+  id           String      @id @default(cuid())
+  code         String
+  storeId      String
+  store        Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customerId   String?
+  customer     Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerName String
+  subtotal     Int         @default(0)
+  discountType DiscountType @default(NONE)
+  discountValue Int        @default(0)
+  discountAmount Int       @default(0)
+  total        Int
+  channel      String
+  payment      String
+  status       String
+  requestKey   String?
+  items        OrderItem[]
+  createdById  String
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([storeId, createdAt])
+  @@index([storeId, status])
+  @@unique([storeId, code])
+  @@unique([storeId, requestKey])
+  @@index([customerId])
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productName String
+  purchasePrice Int   @default(0)
+  price       Int
+  quantity    Int
+  subtotal    Int
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model StockMovement {
+  id            String            @id @default(cuid())
+  storeId       String
+  store         Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  type          StockMovementType
+  quantity      Int
+  unitPrice     Int               @default(0)
+  supplierName  String?
+  supplierPhone String?
+  note          String?
+  createdById   String
+  createdBy     User              @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt     DateTime          @default(now())
+
+  @@index([storeId, createdAt])
+  @@index([productId, createdAt])
+  @@index([createdById])
+}
+
+model StockReceipt {
+  id              String   @id @default(cuid())
+  storeId         String
+  store           Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  requestKey      String
+  note            String?
+  totalItems      Int
+  createdProducts Int      @default(0)
+  updatedProducts Int      @default(0)
+  createdById     String
+  createdBy       User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt       DateTime @default(now())
+
+  @@unique([storeId, requestKey])
+  @@index([storeId, createdAt])
+  @@index([createdById])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  storeId    String
+  store      Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName   String
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([storeId, createdAt])
+  @@index([userId, createdAt])
+  @@index([storeId, action])
+}
