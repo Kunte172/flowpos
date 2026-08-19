@@ -6,6 +6,8 @@ Kiến trúc sử dụng:
 - `flowpos-api`: Express Web Service gói Free trên Render.
 - PostgreSQL: Neon Free, không tạo Render Postgres.
 
+Lưu ý: `flowpos-app` là Static Site nên không khai báo `plan: free` trong `render.yaml`. Chỉ Web Service `flowpos-api` có trường `plan`.
+
 ## 1. Tạo PostgreSQL trên Neon
 
 1. Tạo project mới trong Neon và chọn region gần Singapore nếu có.

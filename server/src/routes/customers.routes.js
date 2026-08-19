@@ -18,7 +18,7 @@ const customerSchema = z.object({
 router.use(authenticate);
 
 router.get("/", authorizePermission(PERMISSIONS.CUSTOMERS_VIEW), asyncHandler(async (req, res) => {
-  const records = await prisma.customer.findMany({ where: { storeId: req.auth.user.storeId }, orderBy: { updatedAt: "desc" } });
+  const records = await prisma.customer.findMany({ where: { storeId: req.auth.user.storeId, isActive: true }, orderBy: { updatedAt: "desc" } });
   const customers = records.map((item) => ({ ...item, spent: item.totalSpent, orders: item.orderCount }));
   res.json({ customers });
 }));
@@ -27,11 +27,32 @@ router.post("/", authorizePermission(PERMISSIONS.CUSTOMERS_UPDATE), asyncHandler
   const input = customerSchema.parse(req.body);
   if (input.phone) {
     const duplicate = await prisma.customer.findFirst({ where: { storeId: req.auth.user.storeId, phone: input.phone } });
-    if (duplicate) throw new HttpError(409, `Số điện thoại đã thuộc khách hàng ${duplicate.name}.`);
+    if (duplicate?.isActive) throw new HttpError(409, `Số điện thoại đã thuộc khách hàng ${duplicate.name}.`);
+    if (duplicate) {
+      const customer = await prisma.customer.update({ where: { id: duplicate.id }, data: { ...input, phone: input.phone, isActive: true } });
+      await writeAudit(prisma, { user: req.auth.user, action: "CUSTOMER_RESTORE", entityType: "Customer", entityId: customer.id, details: { name: customer.name, phone: customer.phone } });
+      return res.status(201).json({ customer: { ...customer, spent: customer.totalSpent, orders: customer.orderCount }, restored: true });
+    }
   }
   const customer = await prisma.customer.create({ data: { ...input, phone: input.phone || null, storeId: req.auth.user.storeId } });
   await writeAudit(prisma, { user: req.auth.user, action: "CUSTOMER_CREATE", entityType: "Customer", entityId: customer.id, details: { name: customer.name, phone: customer.phone } });
   res.status(201).json({ customer: { ...customer, spent: 0, orders: 0 } });
+}));
+
+router.post("/:id/restore", authorizePermission(PERMISSIONS.CUSTOMERS_UPDATE), asyncHandler(async (req, res) => {
+  const current = await prisma.customer.findFirst({ where: { id: req.params.id, storeId: req.auth.user.storeId, isActive: false } });
+  if (!current) throw new HttpError(404, "Không tìm thấy khách hàng đã xóa.");
+  const customer = await prisma.customer.update({ where: { id: current.id }, data: { isActive: true } });
+  await writeAudit(prisma, { user: req.auth.user, action: "CUSTOMER_RESTORE", entityType: "Customer", entityId: customer.id, details: { name: customer.name, phone: customer.phone } });
+  res.json({ customer: { ...customer, spent: customer.totalSpent, orders: customer.orderCount } });
+}));
+
+router.delete("/:id", authorizePermission(PERMISSIONS.CUSTOMERS_UPDATE), asyncHandler(async (req, res) => {
+  const current = await prisma.customer.findFirst({ where: { id: req.params.id, storeId: req.auth.user.storeId, isActive: true } });
+  if (!current) throw new HttpError(404, "Không tìm thấy khách hàng.");
+  await prisma.customer.update({ where: { id: current.id }, data: { isActive: false } });
+  await writeAudit(prisma, { user: req.auth.user, action: "CUSTOMER_DELETE", entityType: "Customer", entityId: current.id, details: { name: current.name, phone: current.phone } });
+  res.status(204).send();
 }));
 
 router.patch("/:id", authorizePermission(PERMISSIONS.CUSTOMERS_UPDATE), asyncHandler(async (req, res) => {

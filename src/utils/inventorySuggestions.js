@@ -6,7 +6,7 @@ export function buildInventorySuggestions(products) {
   const suppliers = new Map();
   for (const product of products) {
     const name = String(product.supplierName || "").trim();
-    if (!name) continue;
+    if (!name || name === "Chưa cập nhật") continue;
     const key = name.toLocaleLowerCase("vi");
     const current = suppliers.get(key);
     if (!current || (!current.phone && product.supplierPhone)) {

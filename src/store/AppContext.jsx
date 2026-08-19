@@ -168,6 +168,13 @@ export function AppProvider({ children }) {
     await refreshDashboard();
   };
 
+  const restoreProduct = async (id) => {
+    const { product } = await apiFetch(`/api/products/${encodeURIComponent(id)}/restore`, { method: "POST" });
+    setProducts((current) => [...current.filter((item) => item.id !== id), product].sort((a, b) => a.name.localeCompare(b.name, "vi")));
+    await refreshDashboard();
+    return product;
+  };
+
   const importProducts = async (items) => {
     const data = await apiFetch("/api/products/import", {
       method: "POST",
@@ -189,11 +196,30 @@ export function AppProvider({ children }) {
     return customer;
   };
 
+  const deleteCustomer = async (id) => {
+    await apiFetch(`/api/customers/${encodeURIComponent(id)}`, { method: "DELETE" });
+    setCustomers((current) => current.filter((item) => item.id !== id));
+    await refreshDashboard();
+  };
+
+  const restoreCustomer = async (id) => {
+    const { customer } = await apiFetch(`/api/customers/${encodeURIComponent(id)}/restore`, { method: "POST" });
+    setCustomers((current) => [customer, ...current.filter((item) => item.id !== id)]);
+    await refreshDashboard();
+    return customer;
+  };
+
+  const saveEInvoiceDraft = async (code, input) => {
+    const { order } = await apiFetch(`/api/orders/${encodeURIComponent(code)}/e-invoice-draft`, { method: "PATCH", body: JSON.stringify(input) });
+    setOrders((current) => current.map((item) => item.id === code ? order : item));
+    return order;
+  };
+
   const value = useMemo(() => ({
     products, orders, customers, paymentSettings, cart, totals, loading, slowLoading, error,
     refresh: loadData, addToCart, changeQuantity, checkout, updateOrderStatus, deleteOrder,
-    receiveStock, updatePaymentSettings, createProduct, updateProduct, deleteProduct, importProducts,
-    createCustomer, updateCustomer,
+    receiveStock, updatePaymentSettings, createProduct, updateProduct, deleteProduct, restoreProduct, importProducts,
+    createCustomer, updateCustomer, deleteCustomer, restoreCustomer, saveEInvoiceDraft,
   }), [products, orders, customers, paymentSettings, cart, totals, loading, slowLoading, error, loadData]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

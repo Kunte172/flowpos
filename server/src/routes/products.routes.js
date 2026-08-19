@@ -14,7 +14,7 @@ const productSchema = z.object({
   sku: z.string().trim().min(2).max(40).transform((value) => value.toUpperCase()),
   name: z.string().trim().min(2).max(160),
   category: z.string().trim().min(2).max(80),
-  supplierName: z.string().trim().min(2).max(160),
+  supplierName: z.string().trim().max(160).optional().nullable().transform((value) => value || "Chưa cập nhật"),
   supplierPhone: z.string().trim().max(30).optional().nullable().transform((value) => value || null),
   listPrice: z.union([z.coerce.number().int().min(1).max(2_000_000_000), z.null()]).optional().default(null),
   purchaseDiscountPercent: z.coerce.number().min(0).max(100).optional().default(0),
@@ -30,8 +30,9 @@ const productUpdateSchema = productSchema.partial().refine(
   "Không có dữ liệu sản phẩm cần cập nhật.",
 );
 const productImportSchema = z.object({
-  products: z.array(productSchema).min(1).max(1_000),
+  products: z.array(productSchema).min(1).max(5_000),
 });
+const IMPORT_CHUNK_SIZE = 200;
 
 router.use(authenticate);
 
@@ -65,11 +66,15 @@ router.post("/import", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHa
   });
   const existingSkus = new Set(existing.map((product) => product.sku));
 
-  await prisma.$transaction(input.products.map((product) => prisma.product.upsert({
-    where: { storeId_sku: { storeId, sku: product.sku } },
-    update: { ...product, ...calculateProductPricing(product), isActive: true },
-    create: { ...product, ...calculateProductPricing(product), storeId },
-  })));
+  // Chia nhỏ để 5.000 dòng không tạo một transaction quá lớn trên Render/Neon Free.
+  for (let index = 0; index < input.products.length; index += IMPORT_CHUNK_SIZE) {
+    const chunk = input.products.slice(index, index + IMPORT_CHUNK_SIZE);
+    await prisma.$transaction(chunk.map((product) => prisma.product.upsert({
+      where: { storeId_sku: { storeId, sku: product.sku } },
+      update: { ...product, ...calculateProductPricing(product), isActive: true },
+      create: { ...product, ...calculateProductPricing(product), storeId },
+    })));
+  }
 
   await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_IMPORT", entityType: "Product", details: { total: input.products.length } });
 
@@ -89,6 +94,14 @@ router.patch("/:id", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHand
   const pricing = calculateProductPricing({ ...current, ...input });
   const product = await prisma.product.update({ where: { id: current.id }, data: { ...input, ...pricing } });
   await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_UPDATE", entityType: "Product", entityId: product.id, details: { sku: product.sku, name: product.name } });
+  res.json({ product });
+}));
+
+router.post("/:id/restore", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
+  const current = await prisma.product.findFirst({ where: { id: req.params.id, storeId: req.auth.user.storeId, isActive: false } });
+  if (!current) throw new HttpError(404, "Không tìm thấy sản phẩm đã xóa.");
+  const product = await prisma.product.update({ where: { id: current.id }, data: { isActive: true } });
+  await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_RESTORE", entityType: "Product", entityId: product.id, details: { sku: product.sku, name: product.name } });
   res.json({ product });
 }));
 

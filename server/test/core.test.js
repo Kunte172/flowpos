@@ -45,17 +45,20 @@ test("gợi ý kho loại trùng và tìm đúng điện thoại nhà phân ph�
   assert.equal(findSupplier(suggestions.suppliers, "NHỰA VIỆT").phone, "0901000111");
 });
 
-test("chỉ OWNER và ADMIN quản lý VietQR, xóa hóa đơn và xem audit", () => {
+test("phân quyền VietQR, xóa hóa đơn, audit và bản nháp HĐĐT", () => {
   for (const role of ["OWNER", "ADMIN"]) {
     assert.equal(roleHasPermission(role, PERMISSIONS.PAYMENT_SETTINGS_MANAGE), true);
     assert.equal(roleHasPermission(role, PERMISSIONS.ORDERS_DELETE), true);
     assert.equal(roleHasPermission(role, PERMISSIONS.AUDIT_VIEW), true);
+    assert.equal(roleHasPermission(role, PERMISSIONS.E_INVOICE_MANAGE), true);
   }
   for (const role of ["MANAGER", "CASHIER", "WAREHOUSE", "ACCOUNTANT"]) {
     assert.equal(roleHasPermission(role, PERMISSIONS.PAYMENT_SETTINGS_MANAGE), false);
     assert.equal(roleHasPermission(role, PERMISSIONS.ORDERS_DELETE), false);
     assert.equal(roleHasPermission(role, PERMISSIONS.AUDIT_VIEW), false);
   }
+  assert.equal(roleHasPermission("ACCOUNTANT", PERMISSIONS.E_INVOICE_MANAGE), true);
+  assert.equal(roleHasPermission("MANAGER", PERMISSIONS.E_INVOICE_MANAGE), false);
 });
 
 test("API hóa đơn không làm lộ requestKey nội bộ", () => {
@@ -75,11 +78,12 @@ test("API hóa đơn không làm lộ requestKey nội bộ", () => {
   assert.equal("requestKey" in result, false);
 });
 
-test("migration nâng cấp vận hành là mới nhất, có audit và đã dọn chi nhánh", async () => {
-  assert.equal(LATEST_MIGRATION, "20260815050000_operations_upgrade");
+test("migration nâng cấp tính năng là mới nhất và tương thích dữ liệu cũ", async () => {
+  assert.equal(LATEST_MIGRATION, "20260818000000_feature_upgrade");
   const schema = await readFile(new URL("../prisma/schema.prisma", import.meta.url), "utf8");
   const hardeningMigration = await readFile(new URL("../prisma/migrations/20260815040000_cloud_hardening/migration.sql", import.meta.url), "utf8");
   const operationsMigration = await readFile(new URL("../prisma/migrations/20260815050000_operations_upgrade/migration.sql", import.meta.url), "utf8");
+  const featureMigration = await readFile(new URL("../prisma/migrations/20260818000000_feature_upgrade/migration.sql", import.meta.url), "utf8");
   assert.doesNotMatch(schema, /model Branch|branchId/);
   assert.match(schema, /model StockReceipt/);
   assert.match(schema, /model AuditLog/);
@@ -87,11 +91,21 @@ test("migration nâng cấp vận hành là mới nhất, có audit và đã d�
   assert.match(hardeningMigration, /DROP TABLE IF EXISTS "Branch"/);
   assert.match(operationsMigration, /CREATE TABLE "AuditLog"/);
   assert.match(operationsMigration, /Customer_storeId_phone_key/);
+  assert.match(featureMigration, /ADD COLUMN "isActive" BOOLEAN NOT NULL DEFAULT true/);
+  assert.match(featureMigration, /ADD COLUMN "eInvoiceStatus" TEXT NOT NULL DEFAULT 'NONE'/);
+});
+
+test("nhập Excel hỗ trợ 5.000 sản phẩm và chia lô Neon", async () => {
+  const productRoutes = await readFile(new URL("../src/routes/products.routes.js", import.meta.url), "utf8");
+  const excelTools = await readFile(new URL("../../src/components/ProductExcelTools.jsx", import.meta.url), "utf8");
+  assert.match(productRoutes, /max\(5_000\)/);
+  assert.match(productRoutes, /IMPORT_CHUNK_SIZE = 200/);
+  assert.match(excelTools, /tối đa 5\.000 sản phẩm/i);
 });
 
 test("đăng ký OWNER đầu tiên được khóa trong transaction PostgreSQL", async () => {
   const authRoute = await readFile(new URL("../src/routes/auth.routes.js", import.meta.url), "utf8");
-  assert.match(authRoute, /pg_advisory_xact_lock/);
+  assert.match(authRoute, /pg_advisory_xact_lock\(15005001\)::text/);
   assert.match(authRoute, /await tx\.user\.count\(\)/);
   assert.match(authRoute, /OWNER_REGISTER/);
 });

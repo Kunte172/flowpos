@@ -1,8 +1,9 @@
-import { Eye, FileText, Filter, Printer, ReceiptText, Search, Settings, Trash2 } from "lucide-react";
+import { Eye, EyeOff, FileBadge2, FileText, Filter, Printer, QrCode, ReceiptText, RefreshCw, Search, Settings, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
 import VietQrSettingsModal from "../components/VietQrSettingsModal";
+import EInvoiceDraftModal from "../components/EInvoiceDraftModal";
 import { useApp } from "../store/AppContext";
 import { money, shortDate } from "../utils/format";
 import { buildVietQrUrl } from "../utils/vietqr";
@@ -16,11 +17,12 @@ function discountLabel(order) {
 }
 
 export default function InvoicesPage() {
-  const { orders, deleteOrder, updateOrderStatus, paymentSettings, updatePaymentSettings } = useApp();
+  const { orders, deleteOrder, updateOrderStatus, paymentSettings, updatePaymentSettings, saveEInvoiceDraft } = useApp();
   const { user, can } = useAuth();
   const canDelete = can(PERMISSIONS.ORDERS_DELETE);
   const canUpdate = can(PERMISSIONS.ORDERS_UPDATE);
   const canManagePayment = can(PERMISSIONS.PAYMENT_SETTINGS_MANAGE);
+  const canManageEInvoice = can(PERMISSIONS.E_INVOICE_MANAGE);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Tất cả");
   const [showSettings, setShowSettings] = useState(false);
@@ -28,6 +30,9 @@ export default function InvoicesPage() {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
+  const [showQr, setShowQr] = useState(false);
+  const [qrRevision, setQrRevision] = useState(0);
+  const [showEInvoice, setShowEInvoice] = useState(false);
 
   const filtered = useMemo(() => orders.filter((order) =>
     (filter === "Tất cả" || order.status === filter)
@@ -43,12 +48,15 @@ export default function InvoicesPage() {
     if (!filtered.some((order) => order.id === selectedId)) setSelectedId(filtered[0]?.id || "");
   }, [filtered, selectedId]);
 
+  useEffect(() => { setShowQr(false); setQrRevision(0); setShowEInvoice(false); }, [selectedId]);
+
   useEffect(() => {
     if (pagedOrders.length && !pagedOrders.some((order) => order.id === selectedId)) setSelectedId(pagedOrders[0].id);
   }, [page]);
 
   const selected = useMemo(() => filtered.find((order) => order.id === selectedId) || filtered[0], [filtered, selectedId]);
   const vietQrUrl = selected ? buildVietQrUrl(paymentSettings, selected.total, selected.id) : "";
+  const refreshedQrUrl = vietQrUrl ? `${vietQrUrl}&refresh=${qrRevision}` : "";
 
   const removeInvoice = async () => {
     if (!selected || !window.confirm(`Xóa vĩnh viễn hóa đơn ${selected.id}?\n\nNếu hóa đơn chưa hủy, số lượng hàng sẽ được hoàn lại kho.`)) return;
@@ -79,7 +87,7 @@ export default function InvoicesPage() {
 
       <section className="invoice-print-root overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {selected ? <>
-          <div className="print-hidden flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4"><div><p className="font-extrabold text-slate-900">Chi tiết {selected.id}</p><p className="text-xs text-slate-500">Bấm in để tạo bản giấy hoặc lưu PDF từ trình duyệt</p></div><div className="flex gap-2"><button onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white"><Printer size={17} /> In hóa đơn</button>{canDelete && <button disabled={deleting} onClick={removeInvoice} className="inline-flex items-center gap-2 rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"><Trash2 size={17} /> {deleting ? "Đang xóa..." : "Xóa"}</button>}</div></div>
+          <div className="print-hidden flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4"><div><p className="font-extrabold text-slate-900">Chi tiết {selected.id}</p><p className="text-xs text-slate-500">Bấm in để tạo bản giấy hoặc lưu PDF từ trình duyệt</p></div><div className="flex flex-wrap gap-2">{canManageEInvoice && <button onClick={() => setShowEInvoice(true)} className="inline-flex items-center gap-2 rounded-xl border border-violet-200 px-4 py-2.5 text-sm font-bold text-violet-700"><FileBadge2 size={17} /> HĐ điện tử</button>}<button onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white"><Printer size={17} /> In hóa đơn</button>{canDelete && <button disabled={deleting} onClick={removeInvoice} className="inline-flex items-center gap-2 rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"><Trash2 size={17} /> {deleting ? "Đang xóa..." : "Xóa"}</button>}</div></div>
 
           <article className="p-6 sm:p-8">
             <div className="flex justify-between gap-4"><div><p className="text-xl font-black tracking-tight text-blue-700">FLOWPOS</p><p className="mt-1 font-bold text-slate-800">{user.storeName}</p><p className="mt-1 text-xs text-slate-500">HÓA ĐƠN BÁN HÀNG</p></div><div className="text-right"><p className="text-xs text-slate-400">Mã hóa đơn</p><p className="mt-1 font-extrabold text-slate-900">{selected.id}</p><p className="mt-1 text-xs text-slate-500">{shortDate(selected.createdAt)}</p></div></div>
@@ -90,7 +98,7 @@ export default function InvoicesPage() {
 
             <div className="ml-auto mt-6 max-w-sm space-y-3"><div className="flex justify-between text-sm text-slate-600"><span>Tạm tính</span><span>{money(selected.subtotal ?? selected.total)}</span></div><div className="flex justify-between text-sm text-emerald-700"><span>Chiết khấu ({discountLabel(selected)})</span><strong>-{money(selected.discountAmount || 0)}</strong></div><div className="flex justify-between border-t border-slate-200 pt-3 text-lg font-extrabold"><span>Tổng thanh toán</span><span className="text-blue-700">{money(selected.total)}</span></div></div>
 
-            {vietQrUrl ? <div className="mx-auto mt-8 max-w-sm rounded-2xl border border-blue-100 bg-blue-50 p-4 text-center"><p className="font-extrabold text-blue-900">Quét VietQR để thanh toán</p><img src={vietQrUrl} alt={`VietQR ${selected.id}`} className="mx-auto mt-3 max-h-96 w-full rounded-xl object-contain" /><p className="mt-2 text-xs text-blue-700">Nội dung: {selected.id} · {money(selected.total)}</p></div> : <div className="print-hidden mt-8 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">Chưa cấu hình tài khoản VietQR cho cửa hàng.</div>}
+            {vietQrUrl ? <div className="mx-auto mt-8 max-w-sm text-center"><div className="print-hidden flex flex-wrap justify-center gap-2"><button type="button" onClick={() => setShowQr((value) => !value)} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-extrabold text-blue-700">{showQr ? <EyeOff size={17} /> : <QrCode size={17} />} {showQr ? "Ẩn QR" : "Hiện QR"}</button>{showQr && <button type="button" onClick={() => setQrRevision((value) => value + 1)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-600"><RefreshCw size={17} /> Làm mới</button>}</div>{showQr && <div className="mt-3 rounded-2xl border border-blue-100 bg-blue-50 p-4"><p className="font-extrabold text-blue-900">Quét VietQR để thanh toán</p><img key={qrRevision} src={refreshedQrUrl} alt={`VietQR ${selected.id}`} className="mx-auto mt-3 max-h-96 w-full rounded-xl object-contain" /><p className="mt-2 text-xs text-blue-700">Nội dung: {selected.id} · {money(selected.total)}</p></div>}</div> : <div className="print-hidden mt-8 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">Chưa cấu hình tài khoản VietQR cho cửa hàng.</div>}
 
             <p className="mt-10 border-t border-dashed border-slate-300 pt-5 text-center text-xs text-slate-500">Cảm ơn quý khách đã mua hàng!</p>
           </article>
@@ -98,5 +106,6 @@ export default function InvoicesPage() {
       </section>
     </div>
     {showSettings && <VietQrSettingsModal settings={paymentSettings} onClose={() => setShowSettings(false)} onSave={updatePaymentSettings} />}
+    {showEInvoice && selected && <EInvoiceDraftModal order={selected} onClose={() => setShowEInvoice(false)} onSave={saveEInvoiceDraft} />}
   </div>;
 }

@@ -119,11 +119,13 @@ model Customer {
   group      String   @default("Khách lẻ")
   totalSpent Int      @default(0)
   orderCount Int      @default(0)
+  isActive   Boolean  @default(true)
   orders     Order[]
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   @@index([storeId, name])
+  @@index([storeId, isActive])
   @@unique([storeId, phone])
 }
 
@@ -144,6 +146,15 @@ model Order {
   payment      String
   status       String
   requestKey   String?
+  eInvoiceStatus String @default("NONE")
+  eInvoiceBuyerName String?
+  eInvoiceBuyerTaxCode String?
+  eInvoiceBuyerAddress String?
+  eInvoiceBuyerEmail String?
+  eInvoiceProvider String?
+  eInvoiceReference String?
+  eInvoiceLookupCode String?
+  eInvoiceIssuedAt DateTime?
   items        OrderItem[]
   createdById  String
   createdAt    DateTime    @default(now())
@@ -151,6 +162,7 @@ model Order {
 
   @@index([storeId, createdAt])
   @@index([storeId, status])
+  @@index([storeId, eInvoiceStatus])
   @@unique([storeId, code])
   @@unique([storeId, requestKey])
   @@index([customerId])

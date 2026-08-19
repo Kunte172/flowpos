@@ -18,7 +18,7 @@ const receiptItemSchema = z.object({
   name: z.string().trim().min(2).max(160),
   category: z.string().trim().min(2).max(80),
   unit: z.string().trim().min(1).max(30),
-  supplierName: z.string().trim().min(2).max(160),
+  supplierName: z.string().trim().max(160).optional().nullable().transform((value) => value || "Chưa cập nhật"),
   supplierPhone: z.string().trim().max(30).optional().nullable().transform((value) => value || null),
   listPrice: z.union([z.coerce.number().int().min(1).max(2_000_000_000), z.null()]).optional().default(null),
   purchaseDiscountPercent: z.coerce.number().min(0).max(100).optional().default(0),

@@ -161,6 +161,7 @@ router.post("/import-local-storage", authenticate, authorizePermission(PERMISSIO
         group: item.group,
         totalSpent: item.totalSpent ?? item.spent ?? 0,
         orderCount: item.orderCount ?? item.orders ?? 0,
+        isActive: true,
       };
       const customer = existing
         ? await tx.customer.update({ where: { id: existing.id }, data })

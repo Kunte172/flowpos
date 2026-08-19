@@ -19,13 +19,19 @@ const checkoutSchema = z.object({
   customer: z.string().trim().max(160).optional().default("Khách lẻ"),
   customerPhone: z.string().trim().max(30).optional().nullable(),
   channel: z.string().trim().min(2).max(60).default("Tại quầy"),
-  payment: z.string().trim().min(2).max(60),
+  payment: z.enum(["QR ngân hàng", "Tiền mặt"]),
   discountType: z.enum(["NONE", "PERCENT", "AMOUNT"]).optional().default("NONE"),
   discountValue: z.coerce.number().int().min(0).max(2_000_000_000).optional().default(0),
   items: z.array(z.object({
     productId: z.string().min(1),
     quantity: z.coerce.number().int().min(1).max(100_000),
   })).min(1).max(200),
+});
+const eInvoiceDraftSchema = z.object({
+  buyerName: z.string().trim().min(2).max(160),
+  buyerTaxCode: z.string().trim().max(30).optional().default(""),
+  buyerAddress: z.string().trim().max(300).optional().default(""),
+  buyerEmail: z.union([z.email(), z.literal("")]).optional().default(""),
 });
 
 function createOrderCode() {
@@ -92,17 +98,17 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
     let customerName = input.customer || "Khách lẻ";
     let customer = null;
     if (input.customerId) {
-      customer = await tx.customer.findFirst({ where: { id: input.customerId, storeId } });
+      customer = await tx.customer.findFirst({ where: { id: input.customerId, storeId, isActive: true } });
       if (!customer) throw new HttpError(404, "Khách hàng đã chọn không còn tồn tại.");
       customerName = customer.name;
       customer = await tx.customer.update({ where: { id: customer.id }, data: { totalSpent: { increment: total }, orderCount: { increment: 1 } } });
     } else if (input.customerPhone) {
       customer = await tx.customer.findFirst({ where: { storeId, phone: input.customerPhone } });
       customer = customer
-        ? await tx.customer.update({ where: { id: customer.id }, data: { name: customerName, totalSpent: { increment: total }, orderCount: { increment: 1 } } })
+        ? await tx.customer.update({ where: { id: customer.id }, data: { name: customerName, isActive: true, totalSpent: { increment: total }, orderCount: { increment: 1 } } })
         : await tx.customer.create({ data: { storeId, name: customerName, phone: input.customerPhone, totalSpent: total, orderCount: 1 } });
     } else if (customerName !== "Khách lẻ") {
-      customer = await tx.customer.findFirst({ where: { storeId, name: customerName }, orderBy: { updatedAt: "desc" } });
+      customer = await tx.customer.findFirst({ where: { storeId, name: customerName, isActive: true }, orderBy: { updatedAt: "desc" } });
       customer = customer
         ? await tx.customer.update({ where: { id: customer.id }, data: { totalSpent: { increment: total }, orderCount: { increment: 1 } } })
         : await tx.customer.create({ data: { storeId, name: customerName, totalSpent: total, orderCount: 1 } });
@@ -192,6 +198,49 @@ router.patch("/:code/status", authorizePermission(PERMISSIONS.ORDERS_UPDATE), as
   }, { isolationLevel: "Serializable" });
 
   res.json({ order: publicOrder(order) });
+}));
+
+router.patch("/:code/e-invoice-draft", authorizePermission(PERMISSIONS.E_INVOICE_MANAGE), asyncHandler(async (req, res) => {
+  const input = eInvoiceDraftSchema.parse(req.body);
+  const current = await prisma.order.findFirst({ where: { code: req.params.code, storeId: req.auth.user.storeId }, include: { items: true } });
+  if (!current) throw new HttpError(404, "Không tìm thấy hóa đơn.");
+  if (current.status === "Đã hủy") throw new HttpError(409, "Không thể tạo dữ liệu hóa đơn điện tử cho đơn đã hủy.");
+  const order = await prisma.order.update({
+    where: { id: current.id },
+    data: {
+      eInvoiceStatus: "DRAFT",
+      eInvoiceBuyerName: input.buyerName,
+      eInvoiceBuyerTaxCode: input.buyerTaxCode || null,
+      eInvoiceBuyerAddress: input.buyerAddress || null,
+      eInvoiceBuyerEmail: input.buyerEmail || null,
+    },
+    include: { items: true },
+  });
+  await writeAudit(prisma, { user: req.auth.user, action: "E_INVOICE_DRAFT_SAVE", entityType: "Order", entityId: current.code, details: { hasTaxCode: Boolean(input.buyerTaxCode), hasEmail: Boolean(input.buyerEmail) } });
+  res.json({ order: publicOrder(order) });
+}));
+
+router.get("/:code/e-invoice-payload", authorizePermission(PERMISSIONS.E_INVOICE_MANAGE), asyncHandler(async (req, res) => {
+  const order = await prisma.order.findFirst({
+    where: { code: req.params.code, storeId: req.auth.user.storeId },
+    include: { items: true, store: { select: { name: true } } },
+  });
+  if (!order) throw new HttpError(404, "Không tìm thấy hóa đơn.");
+  if (order.eInvoiceStatus === "NONE") throw new HttpError(409, "Hãy lưu bản nháp hóa đơn điện tử trước khi xuất tệp.");
+  res.json({
+    documentType: "FLOWPOS_EINVOICE_DRAFT_V1",
+    legalStatus: "DRAFT_NOT_ISSUED",
+    exportedAt: new Date().toISOString(),
+    seller: { name: order.store.name },
+    buyer: {
+      name: order.eInvoiceBuyerName,
+      taxCode: order.eInvoiceBuyerTaxCode,
+      address: order.eInvoiceBuyerAddress,
+      email: order.eInvoiceBuyerEmail,
+    },
+    invoice: publicOrder(order),
+    warning: "Tệp dữ liệu nội bộ, chưa phải hóa đơn điện tử hợp pháp và chưa được gửi cơ quan thuế.",
+  });
 }));
 
 router.delete("/:code", authorizePermission(PERMISSIONS.ORDERS_DELETE), asyncHandler(async (req, res) => {
