@@ -48,7 +48,7 @@ router.post("/register", authLimiter, asyncHandler(async (req, res) => {
   const passwordHash = await bcrypt.hash(input.password, 12);
   const result = await prisma.$transaction(async (tx) => {
     // Khóa đăng ký OWNER trên toàn database để hai yêu cầu đồng thời không thể tạo hai cửa hàng đầu tiên.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(15005001)`;
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(15005001)::text AS "lock"`;
     if (!env.ALLOW_PUBLIC_REGISTRATION && await tx.user.count() > 0) {
       throw new HttpError(403, "Đăng ký Chủ cửa hàng đã được khóa. Hãy đăng nhập hoặc nhờ Chủ cửa hàng tạo tài khoản nhân viên.");
     }
