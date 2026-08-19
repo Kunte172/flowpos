@@ -13,6 +13,7 @@ export const PERMISSIONS = Object.freeze({
   PROFIT_VIEW: "profit:view",
   INVOICES_VIEW: "invoices:view",
   PAYMENT_SETTINGS_MANAGE: "payment-settings:manage",
+  E_INVOICE_MANAGE: "e-invoice:manage",
   AUDIT_VIEW: "audit:view",
   USERS_MANAGE: "users:manage",
 });
@@ -28,6 +29,7 @@ export const ROLE_PERMISSIONS = Object.freeze({
     P.CUSTOMERS_VIEW, P.CUSTOMERS_UPDATE,
     P.REPORTS_VIEW, P.PROFIT_VIEW, P.INVOICES_VIEW, P.USERS_MANAGE,
     P.PAYMENT_SETTINGS_MANAGE,
+    P.E_INVOICE_MANAGE,
     P.AUDIT_VIEW,
   ],
   MANAGER: [
@@ -44,6 +46,7 @@ export const ROLE_PERMISSIONS = Object.freeze({
   ],
   ACCOUNTANT: [
     P.DASHBOARD_VIEW, P.ORDERS_VIEW, P.REPORTS_VIEW, P.INVOICES_VIEW,
+    P.E_INVOICE_MANAGE,
   ],
 });
 

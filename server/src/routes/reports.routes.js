@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { PERMISSIONS } from "../config/rbac.js";
+import { z } from "zod";
+import { PERMISSIONS, roleHasPermission } from "../config/rbac.js";
 import { prisma } from "../lib/prisma.js";
 import { asyncHandler } from "../middleware/async-handler.js";
 import { authenticate } from "../middleware/authenticate.js";
@@ -7,6 +8,13 @@ import { authorizePermission } from "../middleware/authorize.js";
 
 const router = Router();
 const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1_000;
+const DAY_MS = 24 * 60 * 60 * 1_000;
+const customReportSchema = z.object({
+  days: z.coerce.number().int().min(1).max(366).default(30),
+  status: z.string().trim().max(40).optional().default("ACTIVE"),
+  payment: z.string().trim().max(60).optional().default("ALL"),
+  customer: z.string().trim().max(160).optional().default(""),
+});
 
 function shiftedDate(value) {
   return new Date(new Date(value).getTime() + BANGKOK_OFFSET_MS);
@@ -92,6 +100,76 @@ router.get("/profit", authenticate, authorizePermission(PERMISSIONS.PROFIT_VIEW)
   });
 
   res.json({ profit: buildProfitReport(orders) });
+}));
+
+router.get("/custom", authenticate, authorizePermission(PERMISSIONS.REPORTS_VIEW), asyncHandler(async (req, res) => {
+  const input = customReportSchema.parse(req.query);
+  const shiftedToday = shiftedDate(new Date());
+  shiftedToday.setUTCHours(0, 0, 0, 0);
+  const start = new Date(shiftedToday.getTime() - BANGKOK_OFFSET_MS - ((input.days - 1) * DAY_MS));
+  const end = new Date(shiftedToday.getTime() - BANGKOK_OFFSET_MS + DAY_MS);
+  const statusFilter = input.status === "ALL"
+    ? {}
+    : input.status === "ACTIVE"
+      ? { status: { not: "Đã hủy" } }
+      : { status: input.status };
+
+  const orders = await prisma.order.findMany({
+    where: {
+      storeId: req.auth.user.storeId,
+      createdAt: { gte: start, lt: end },
+      ...statusFilter,
+      ...(input.payment !== "ALL" ? { payment: input.payment } : {}),
+      ...(input.customer ? { customerName: { contains: input.customer, mode: "insensitive" } } : {}),
+    },
+    include: { items: true },
+    orderBy: { createdAt: "desc" },
+    take: 10_000,
+  });
+
+  const includeProfit = roleHasPermission(req.auth.user.role, PERMISSIONS.PROFIT_VIEW);
+  const activeOrders = orders.filter((order) => order.status !== "Đã hủy");
+  const revenue = activeOrders.reduce((sum, order) => sum + order.total, 0);
+  const cost = includeProfit
+    ? activeOrders.reduce((sum, order) => sum + order.items.reduce((lineSum, item) => lineSum + item.purchasePrice * item.quantity, 0), 0)
+    : null;
+  const products = new Map();
+  for (const order of activeOrders) {
+    for (const item of order.items) {
+      const current = products.get(item.productId) || { productId: item.productId, name: item.productName, quantity: 0, revenue: 0 };
+      current.quantity += item.quantity;
+      current.revenue += item.subtotal;
+      products.set(item.productId, current);
+    }
+  }
+
+  res.json({
+    report: {
+      filters: input,
+      range: { from: start.toISOString(), to: new Date(end.getTime() - 1).toISOString() },
+      generatedAt: new Date().toISOString(),
+      truncated: orders.length === 10_000,
+      summary: {
+        orders: orders.length,
+        activeOrders: activeOrders.length,
+        revenue,
+        average: activeOrders.length ? Math.round(revenue / activeOrders.length) : 0,
+        ...(includeProfit ? { cost, profit: revenue - cost } : {}),
+      },
+      topProducts: [...products.values()].sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue).slice(0, 20),
+      orders: orders.map((order) => ({
+        code: order.code,
+        customer: order.customerName,
+        payment: order.payment,
+        status: order.status,
+        subtotal: order.subtotal,
+        discountAmount: order.discountAmount,
+        total: order.total,
+        createdAt: order.createdAt,
+        items: order.items.map((item) => ({ name: item.productName, quantity: item.quantity, price: item.price, subtotal: item.subtotal })),
+      })),
+    },
+  });
 }));
 
 export default router;

@@ -33,7 +33,6 @@ services:
   - type: web
     name: flowpos-app
     runtime: static
-    plan: free
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
     autoDeployTrigger: commit

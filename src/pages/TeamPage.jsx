@@ -1,11 +1,9 @@
 import { KeyRound, Loader2, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../api/client";
-import LegacyDataMigration from "../components/LegacyDataMigration";
 import AuditLogPanel from "../components/AuditLogPanel";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
-import { useApp } from "../store/AppContext";
 
 const ROLE_LABELS = {
   OWNER: "Chủ cửa hàng",
@@ -21,7 +19,6 @@ const emptyForm = { fullName: "", email: "", password: "", role: "CASHIER" };
 
 export default function TeamPage() {
   const { user: currentUser, can } = useAuth();
-  const { refresh } = useApp();
   const [users, setUsers] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
@@ -126,8 +123,6 @@ export default function TeamPage() {
           </button>
         </form>
       </section>
-
-      {currentUser.role === "OWNER" && <LegacyDataMigration currentStoreId={currentUser.storeId} onImported={refresh} />}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-4">

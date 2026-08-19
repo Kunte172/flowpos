@@ -11,6 +11,17 @@ export function publicOrder(order) {
     payment: order.payment,
     status: order.status,
     createdAt: order.createdAt,
+    eInvoice: {
+      status: order.eInvoiceStatus || "NONE",
+      buyerName: order.eInvoiceBuyerName || "",
+      buyerTaxCode: order.eInvoiceBuyerTaxCode || "",
+      buyerAddress: order.eInvoiceBuyerAddress || "",
+      buyerEmail: order.eInvoiceBuyerEmail || "",
+      provider: order.eInvoiceProvider || "",
+      reference: order.eInvoiceReference || "",
+      lookupCode: order.eInvoiceLookupCode || "",
+      issuedAt: order.eInvoiceIssuedAt || null,
+    },
     items: order.items?.map((item) => ({
       id: item.productId,
       name: item.productName,

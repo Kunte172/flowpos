@@ -8,7 +8,7 @@ const COLUMNS = [
   { key: "name", label: "Tên sản phẩm*", required: true },
   { key: "category", label: "Nhóm sản phẩm*", required: true },
   { key: "unit", label: "Đơn vị*", required: true },
-  { key: "supplierName", label: "Nhà phân phối*", required: true },
+  { key: "supplierName", label: "Nhà phân phối", required: false },
   { key: "supplierPhone", label: "Điện thoại NPP", required: false },
   { key: "listPrice", label: "Giá niêm yết", required: false },
   { key: "purchaseDiscountPercent", label: "CK giá nhập (%)", required: false },
@@ -98,13 +98,13 @@ function parseWorkbook(arrayBuffer, XLSX) {
       const name = String(row[indexes.name] ?? "").trim();
       const category = String(row[indexes.category] ?? "").trim();
       const unit = String(row[indexes.unit] ?? "").trim();
-      const supplierName = String(row[indexes.supplierName] ?? "").trim();
+      const supplierName = indexes.supplierName >= 0 ? String(row[indexes.supplierName] ?? "").trim() : "";
       const supplierPhone = indexes.supplierPhone >= 0 ? String(row[indexes.supplierPhone] ?? "").trim() : "";
       if (sku.length < 2 || sku.length > 40) throw new Error(`Dòng ${rowNumber}: mã sản phẩm phải có 2–40 ký tự.`);
       if (name.length < 2 || name.length > 160) throw new Error(`Dòng ${rowNumber}: tên sản phẩm phải có 2–160 ký tự.`);
       if (category.length < 2 || category.length > 80) throw new Error(`Dòng ${rowNumber}: nhóm sản phẩm phải có 2–80 ký tự.`);
       if (!unit || unit.length > 30) throw new Error(`Dòng ${rowNumber}: đơn vị không hợp lệ.`);
-      if (supplierName.length < 2 || supplierName.length > 160) throw new Error(`Dòng ${rowNumber}: nhà phân phối phải có 2–160 ký tự.`);
+      if (supplierName.length > 160) throw new Error(`Dòng ${rowNumber}: nhà phân phối tối đa 160 ký tự.`);
       if (supplierPhone.length > 30) throw new Error(`Dòng ${rowNumber}: điện thoại nhà phân phối quá dài.`);
       if (seen.has(sku)) throw new Error(`Dòng ${rowNumber}: mã ${sku} bị lặp trong file.`);
       seen.add(sku);
@@ -127,7 +127,7 @@ function parseWorkbook(arrayBuffer, XLSX) {
       errors.push(error.message);
     }
   });
-  if (products.length + errors.length > 1_000) throw new Error("Mỗi file được nhập tối đa 1.000 sản phẩm.");
+  if (products.length + errors.length > 5_000) throw new Error("Mỗi file được nhập tối đa 5.000 sản phẩm.");
   if (!products.length && !errors.length) throw new Error("File Excel chưa có dòng sản phẩm nào.");
   return { products, errors };
 }
@@ -139,7 +139,7 @@ async function exportProducts(products) {
     product.name,
     product.category,
     product.unit,
-    product.supplierName || "Chưa cập nhật",
+    product.supplierName === "Chưa cập nhật" ? "" : product.supplierName || "",
     product.supplierPhone || "",
     product.listPrice || "",
     product.purchaseDiscountPercent || 0,
@@ -171,8 +171,8 @@ export default function ProductExcelTools({ products, canManage, onImport }) {
     setError("");
     setMessage("");
     setPreview(null);
-    if (file.size > 5 * 1024 * 1024) {
-      setError("File Excel phải nhỏ hơn 5 MB.");
+    if (file.size > 15 * 1024 * 1024) {
+      setError("File Excel phải nhỏ hơn 15 MB.");
       return;
     }
     try {
@@ -208,7 +208,7 @@ export default function ProductExcelTools({ products, canManage, onImport }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><FileSpreadsheet size={20} /></span><div><h3 className="font-extrabold text-slate-900">Cập nhật kho bằng Excel</h3><p className="mt-1 text-sm text-slate-500">Đối chiếu bằng SKU; hỗ trợ giá niêm yết, chiết khấu giá nhập/bán và tồn kho.</p></div></div>
+        <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><FileSpreadsheet size={20} /></span><div><h3 className="font-extrabold text-slate-900">Cập nhật kho bằng Excel</h3><p className="mt-1 text-sm text-slate-500">Tối đa 5.000 sản phẩm/file; đối chiếu bằng SKU. Nhà phân phối không bắt buộc.</p></div></div>
         <div className="flex flex-wrap gap-2">
           <a href="/mau-nhap-san-pham.xlsx" download className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-slate-600 hover:border-blue-200 hover:text-blue-700"><Download size={17} /> File mẫu</a>
           <button type="button" onClick={() => exportProducts(products)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-slate-600 hover:border-blue-200 hover:text-blue-700"><FileDown size={17} /> Xuất Excel</button>
