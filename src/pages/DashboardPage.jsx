@@ -1,4 +1,5 @@
-import { AlertTriangle, CircleDollarSign, PackageCheck, ShoppingBag, Users } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, CircleDollarSign, PackageCheck, ShoppingBag, Users } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import RevenueChart from "../components/RevenueChart";
 import StatCard from "../components/StatCard";
 import { useAuth } from "../auth/AuthContext";
@@ -9,7 +10,17 @@ import { money, shortDate } from "../utils/format";
 export default function DashboardPage({ navigate }) {
   const { totals, orders, products } = useApp();
   const { user, can } = useAuth();
-  const lowProducts = products.filter((product) => product.stock <= product.minStock);
+  const [stockPage, setStockPage] = useState(1);
+  const stockPageSize = 5;
+  const lowProducts = useMemo(() => products
+    .filter((product) => product.stock <= product.minStock)
+    .sort((a, b) => Number(a.stock > 0) - Number(b.stock > 0) || a.stock - b.stock || a.name.localeCompare(b.name, "vi")), [products]);
+  const stockTotalPages = Math.max(1, Math.ceil(lowProducts.length / stockPageSize));
+  const pagedLowProducts = lowProducts.slice((stockPage - 1) * stockPageSize, stockPage * stockPageSize);
+
+  useEffect(() => {
+    if (stockPage > stockTotalPages) setStockPage(stockTotalPages);
+  }, [stockPage, stockTotalPages]);
   return (
     <div className="space-y-6">
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -26,16 +37,18 @@ export default function DashboardPage({ navigate }) {
 
       <section className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <RevenueChart data={totals.revenueData} />
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between"><div><h2 className="font-extrabold">Cảnh báo tồn kho</h2><p className="mt-1 text-sm text-slate-500">Vật tư dưới ngưỡng tối thiểu</p></div><PackageCheck className="text-rose-500" /></div>
+        <div className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between gap-3"><div className="min-w-0"><h2 className="font-extrabold">Cảnh báo tồn kho</h2><p className="mt-1 text-sm text-slate-500">Hết hàng được ưu tiên · tối đa 5 mục/trang</p></div><PackageCheck className="shrink-0 text-rose-500" /></div>
           <div className="mt-5 space-y-3">
-            {lowProducts.map((product) => (
-              <button key={product.id} onClick={() => navigate("inventory")} className="flex w-full items-center justify-between rounded-xl bg-rose-50 p-3 text-left transition hover:bg-rose-100">
-                <div><p className="text-sm font-bold text-slate-800">{product.name}</p><p className="text-xs text-slate-500">{product.sku}</p></div>
+            {pagedLowProducts.map((product) => (
+              <button key={product.id} onClick={() => navigate("inventory")} className="flex w-full min-w-0 items-center justify-between gap-3 rounded-xl bg-rose-50 p-3 text-left transition hover:bg-rose-100">
+                <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-800">{product.name}</p><p className="truncate text-xs text-slate-500">{product.sku}</p></div>
                 <span className="text-sm font-extrabold text-rose-700">{product.stock} {product.unit}</span>
               </button>
             ))}
+            {!lowProducts.length && <p className="rounded-xl bg-emerald-50 px-4 py-8 text-center text-sm font-semibold text-emerald-700">Không có sản phẩm dưới ngưỡng tồn kho.</p>}
           </div>
+          {lowProducts.length > 0 && <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4 text-xs"><span className="text-slate-500">{lowProducts.length} sản phẩm cần chú ý</span><div className="flex items-center gap-2"><button aria-label="Trang tồn kho trước" disabled={stockPage === 1} onClick={() => setStockPage((page) => page - 1)} className="rounded-lg border border-slate-200 p-1.5 disabled:opacity-40"><ChevronLeft size={16} /></button><strong className="min-w-12 text-center">{stockPage}/{stockTotalPages}</strong><button aria-label="Trang tồn kho sau" disabled={stockPage === stockTotalPages} onClick={() => setStockPage((page) => page + 1)} className="rounded-lg border border-slate-200 p-1.5 disabled:opacity-40"><ChevronRight size={16} /></button></div></div>}
         </div>
       </section>
 

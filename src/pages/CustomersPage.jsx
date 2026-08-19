@@ -1,4 +1,4 @@
-import { Pencil, Phone, Search, Trash2, Undo2, UserPlus, Users, X } from "lucide-react";
+import { Pencil, Phone, Search, Trash2, UserPlus, Users, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
@@ -6,7 +6,7 @@ import { useApp } from "../store/AppContext";
 import { money } from "../utils/format";
 
 export default function CustomersPage() {
-  const { customers, createCustomer, updateCustomer, deleteCustomer, restoreCustomer } = useApp();
+  const { customers, createCustomer, updateCustomer, deleteCustomer } = useApp();
   const { can } = useAuth();
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(null);
@@ -14,7 +14,6 @@ export default function CustomersPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [undoCustomer, setUndoCustomer] = useState(null);
 
   const filtered = useMemo(() => customers.filter((item) =>
     `${item.name} ${item.phone || ""}`.toLowerCase().includes(query.toLowerCase())), [customers, query]);
@@ -55,30 +54,16 @@ export default function CustomersPage() {
     setMessage("");
     try {
       await deleteCustomer(selected.id);
-      setUndoCustomer(selected);
       setSelectedId(null);
-      setMessage(`Đã xóa ${selected.name}.`);
+      setMessage(`Đã xóa ${selected.name}. Owner, Admin hoặc Quản lý có thể hoàn tác trong Nhật ký hoạt động.`);
     } catch (requestError) {
       setError(requestError.message || "Không xóa được khách hàng.");
     }
   };
 
-  const undoDelete = async () => {
-    if (!undoCustomer) return;
-    setError("");
-    try {
-      const restored = await restoreCustomer(undoCustomer.id);
-      setSelectedId(restored.id);
-      setUndoCustomer(null);
-      setMessage(`Đã hoàn tác, khôi phục ${restored.name}.`);
-    } catch (requestError) {
-      setError(requestError.message || "Không hoàn tác được thao tác xóa.");
-    }
-  };
-
   return <div>
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="text-2xl font-extrabold">Khách hàng</h2><p className="mt-1 text-sm text-slate-500">Chọn một khách để xem chi tiết và chỉnh sửa thông tin</p></div>{can(PERMISSIONS.CUSTOMERS_UPDATE) && <button onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white"><UserPlus size={17} /> Thêm khách hàng</button>}</div>
-    {(error || message) && <div role="status" className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}><span>{error || message}</span>{undoCustomer && !error && <button type="button" onClick={undoDelete} className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-1.5 font-bold text-emerald-700 shadow-sm"><Undo2 size={16} /> Hoàn tác</button>}</div>}
+    {(error || message) && <div role="status" className={`mt-4 rounded-xl px-4 py-3 text-sm font-semibold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{error || message}</div>}
     <label className="relative mt-5 block max-w-md"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm" placeholder="Tên hoặc số điện thoại..." /></label>
 
     {selected && <section className="mt-5 flex flex-col gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold uppercase tracking-wide text-blue-600">Khách đang chọn</p><h3 className="mt-1 text-lg font-extrabold text-slate-900">{selected.name}</h3><p className="mt-1 text-sm text-slate-600">{selected.phone || "Chưa có số điện thoại"} · {selected.group}</p></div>{can(PERMISSIONS.CUSTOMERS_UPDATE) && <div className="flex flex-wrap gap-2"><button onClick={openEdit} className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-blue-700 shadow-sm ring-1 ring-blue-200"><Pencil size={16} /> Chỉnh sửa</button><button onClick={removeCustomer} className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-rose-700 shadow-sm ring-1 ring-rose-200"><Trash2 size={16} /> Xóa</button></div>}</section>}

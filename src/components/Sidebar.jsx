@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  BarChart3, Boxes, ClipboardList, LayoutDashboard,
+  BarChart3, Boxes, ClipboardList, History, LayoutDashboard,
   ShoppingCart, UserCog, Users, X, Zap,
 } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
@@ -13,6 +13,7 @@ export const navItems = [
   { id: "inventory", label: "Kho & vật tư", icon: Boxes, permission: PERMISSIONS.INVENTORY_VIEW },
   { id: "customers", label: "Khách hàng", icon: Users, permission: PERMISSIONS.CUSTOMERS_VIEW },
   { id: "reports", label: "Báo cáo", icon: BarChart3, permission: PERMISSIONS.REPORTS_VIEW },
+  { id: "activity", label: "Nhật ký hoạt động", icon: History, permission: PERMISSIONS.AUDIT_VIEW },
   { id: "team", label: "Nhân viên & quyền", icon: UserCog, permission: PERMISSIONS.USERS_MANAGE },
 ];
 
@@ -36,7 +37,7 @@ export default function Sidebar({ active, onChange, open, onClose, lowStock }) {
         <div className="flex items-center justify-between px-2 py-2">
           <div className="flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/20"><Zap size={20} fill="currentColor" /></span>
-            <div><div className="flex items-center gap-2"><strong className="text-lg text-slate-950">FlowPOS</strong><span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-extrabold text-emerald-700">v1.6.0</span></div><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Operations upgrade</p></div>
+            <div><div className="flex items-center gap-2"><strong className="text-lg text-slate-950">FlowPOS</strong><span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-extrabold text-emerald-700">v1.6.1</span></div><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Responsive patch</p></div>
           </div>
           <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" onClick={onClose}><X size={20} /></button>
         </div>

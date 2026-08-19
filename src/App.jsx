@@ -7,6 +7,7 @@ import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import CustomersPage from "./pages/CustomersPage";
 import DashboardPage from "./pages/DashboardPage";
+import ActivityPage from "./pages/ActivityPage";
 import InventoryPage from "./pages/InventoryPage";
 import InvoicesPage from "./pages/InvoicesPage";
 import PosPage from "./pages/PosPage";
@@ -22,6 +23,7 @@ const pages = {
   inventory: InventoryPage,
   customers: CustomersPage,
   reports: ReportsPage,
+  activity: ActivityPage,
   team: TeamPage,
 };
 
@@ -39,14 +41,14 @@ function AppShell() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Sidebar active={allowedActive} onChange={navigate} open={menuOpen} onClose={() => setMenuOpen(false)} lowStock={totals.lowStock} />
-      <div className="lg:pl-68">
+      <div className="min-w-0 lg:pl-68">
         <Topbar active={allowedActive} onMenu={() => setMenuOpen(true)} />
-        <main className="p-4 sm:p-6 lg:p-8">
+        <main className="min-w-0 overflow-x-hidden p-4 sm:p-6 lg:p-8">
           {error && <div role="alert" className="mb-5 flex items-center justify-between gap-3 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700"><span>{error}</span><button onClick={refresh} className="rounded-lg bg-white px-3 py-1.5">Thử lại</button></div>}
           {slowLoading && !error && <div role="status" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">Máy chủ cloud đang khởi động. Lần truy cập đầu tiên có thể mất khoảng một phút, vui lòng giữ trang này mở.</div>}
           {loading && <div className="mb-5 h-1 overflow-hidden rounded-full bg-blue-100"><motion.div className="h-full w-1/3 bg-blue-600" animate={{ x: ["-100%", "300%"] }} transition={{ repeat: Infinity, duration: 1.2 }} /></div>}
           <AnimatePresence mode="wait">
-            <motion.div key={allowedActive} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
+            <motion.div className="min-w-0" key={allowedActive} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
               <Page navigate={navigate} />
             </motion.div>
           </AnimatePresence>

@@ -1,4 +1,4 @@
-import { AlertTriangle, Boxes, Eye, PackagePlus, Pencil, Search, Trash2, Undo2 } from "lucide-react";
+import { AlertTriangle, Boxes, Eye, PackagePlus, Pencil, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import ProductExcelTools from "../components/ProductExcelTools";
 import ProductFormModal from "../components/ProductFormModal";
@@ -12,7 +12,7 @@ import { buildInventorySuggestions } from "../utils/inventorySuggestions";
 
 export default function InventoryPage() {
   const {
-    products, receiveStock, createProduct, updateProduct, deleteProduct, restoreProduct, importProducts,
+    products, receiveStock, createProduct, updateProduct, deleteProduct, importProducts,
   } = useApp();
   const { can } = useAuth();
   const canUpdateStock = can(PERMISSIONS.INVENTORY_UPDATE);
@@ -23,7 +23,6 @@ export default function InventoryPage() {
   const [showForm, setShowForm] = useState(false);
   const [showReceipt, setShowReceipt] = useState(false);
   const [detailProduct, setDetailProduct] = useState(null);
-  const [undoProduct, setUndoProduct] = useState(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
@@ -58,22 +57,9 @@ export default function InventoryPage() {
     setMessage("");
     try {
       await deleteProduct(product.id);
-      setUndoProduct(product);
-      setMessage(`Đã xóa ${product.name}.`);
+      setMessage(`Đã xóa ${product.name}. Owner, Admin hoặc Quản lý có thể hoàn tác trong Nhật ký hoạt động.`);
     } catch (requestError) {
       setError(requestError.message || "Không xóa được sản phẩm.");
-    }
-  };
-
-  const undoDelete = async () => {
-    if (!undoProduct) return;
-    setError("");
-    try {
-      const restored = await restoreProduct(undoProduct.id);
-      setUndoProduct(null);
-      setMessage(`Đã hoàn tác, khôi phục ${restored.name}.`);
-    } catch (requestError) {
-      setError(requestError.message || "Không hoàn tác được thao tác xóa.");
     }
   };
 
@@ -100,7 +86,7 @@ export default function InventoryPage() {
         </div>
       </div>
 
-      {(message || error) && <div role="status" className={`flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}><span>{error || message}</span>{undoProduct && !error && <button type="button" onClick={undoDelete} className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-1.5 font-bold text-emerald-700 shadow-sm"><Undo2 size={16} /> Hoàn tác</button>}</div>}
+      {(message || error) && <div role="status" className={`rounded-xl px-4 py-3 text-sm font-semibold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{error || message}</div>}
 
       <ProductExcelTools products={products} canManage={canManageProducts} onImport={importProducts} />
 

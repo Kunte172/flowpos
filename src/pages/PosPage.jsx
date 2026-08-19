@@ -94,16 +94,16 @@ export default function PosPage() {
   };
 
   return (
-    <div className="grid min-h-[calc(100vh-8rem)] gap-6 xl:grid-cols-[1fr_390px]">
-      <section>
+    <div className="grid min-w-0 min-h-[calc(100vh-8rem)] gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+      <section className="min-w-0">
         <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} /><input value={query} onChange={(e) => setQuery(e.target.value)} className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-4 text-sm shadow-sm focus:border-blue-400" placeholder="Tìm theo tên hoặc mã sản phẩm..." /></div>
         <div className="mt-4 flex gap-2 overflow-x-auto pb-2">{categories.map((item) => <button onClick={() => setCategory(item)} key={item} className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${category === item ? "bg-blue-600 text-white" : "border border-slate-200 bg-white text-slate-600 hover:border-blue-300"}`}>{item}</button>)}</div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((product) => <motion.button whileHover={{ y: -4 }} key={product.id} disabled={!product.stock} onClick={() => addToCart(product)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
+        <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+          {filtered.map((product) => <motion.button whileHover={{ y: -4 }} key={product.id} disabled={!product.stock} onClick={() => addToCart(product)} className="min-w-0 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
             <div className="flex items-start justify-between"><span className="grid size-11 place-items-center rounded-xl bg-blue-50 text-blue-600"><ShoppingCart size={20} /></span><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${product.stock <= product.minStock ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>Còn {product.stock}</span></div>
-            <p className="mt-4 line-clamp-2 min-h-10 text-sm font-extrabold text-slate-900">{product.name}</p>
-            <p className="mt-1 text-xs text-slate-400">{product.sku} · {product.unit}</p>
-            {product.listPrice && <p className="mt-2 text-xs text-slate-400 line-through">Niêm yết {money(product.listPrice)}</p>}<div className="mt-2 flex items-end justify-between gap-2"><div><p className="text-[10px] uppercase text-slate-400">Giá nhập</p><p className="text-xs font-bold text-slate-600">{money(product.purchasePrice || 0)}</p></div><div className="text-right"><p className="text-[10px] uppercase text-slate-400">Giá bán {product.listPrice ? `(-${product.saleDiscountPercent || 0}%)` : ""}</p><p className="text-lg font-extrabold text-blue-700">{money(product.price)}</p></div></div>
+            <p className="mt-4 line-clamp-2 min-h-10 break-words text-sm font-extrabold text-slate-900">{product.name}</p>
+            <p className="mt-1 truncate text-xs text-slate-400">{product.sku} · {product.unit}</p>
+            {product.listPrice && <p className="mt-2 truncate text-xs text-slate-400 line-through">Niêm yết {money(product.listPrice)}</p>}<div className="mt-2 grid min-w-0 grid-cols-2 items-end gap-2"><div className="min-w-0"><p className="text-[10px] uppercase text-slate-400">Giá nhập</p><p className="truncate text-xs font-bold text-slate-600">{money(product.purchasePrice || 0)}</p></div><div className="min-w-0 text-right"><p className="truncate text-[10px] uppercase text-slate-400">Giá bán {product.listPrice ? `(-${product.saleDiscountPercent || 0}%)` : ""}</p><p className="truncate text-base font-extrabold text-blue-700 sm:text-lg">{money(product.price)}</p></div></div>
           </motion.button>)}
         </div>
       </section>

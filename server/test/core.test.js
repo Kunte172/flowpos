@@ -45,18 +45,23 @@ test("gợi ý kho loại trùng và tìm đúng điện thoại nhà phân ph�
   assert.equal(findSupplier(suggestions.suppliers, "NHỰA VIỆT").phone, "0901000111");
 });
 
-test("phân quyền VietQR, xóa hóa đơn, audit và bản nháp HĐĐT", () => {
+test("phân quyền VietQR, xóa hóa đơn, audit, hoàn tác và bản nháp HĐĐT", () => {
   for (const role of ["OWNER", "ADMIN"]) {
     assert.equal(roleHasPermission(role, PERMISSIONS.PAYMENT_SETTINGS_MANAGE), true);
     assert.equal(roleHasPermission(role, PERMISSIONS.ORDERS_DELETE), true);
     assert.equal(roleHasPermission(role, PERMISSIONS.AUDIT_VIEW), true);
+    assert.equal(roleHasPermission(role, PERMISSIONS.AUDIT_UNDO), true);
     assert.equal(roleHasPermission(role, PERMISSIONS.E_INVOICE_MANAGE), true);
   }
-  for (const role of ["MANAGER", "CASHIER", "WAREHOUSE", "ACCOUNTANT"]) {
+  for (const role of ["CASHIER", "WAREHOUSE", "ACCOUNTANT"]) {
     assert.equal(roleHasPermission(role, PERMISSIONS.PAYMENT_SETTINGS_MANAGE), false);
     assert.equal(roleHasPermission(role, PERMISSIONS.ORDERS_DELETE), false);
     assert.equal(roleHasPermission(role, PERMISSIONS.AUDIT_VIEW), false);
+    assert.equal(roleHasPermission(role, PERMISSIONS.AUDIT_UNDO), false);
   }
+  assert.equal(roleHasPermission("MANAGER", PERMISSIONS.AUDIT_VIEW), true);
+  assert.equal(roleHasPermission("MANAGER", PERMISSIONS.AUDIT_UNDO), true);
+  assert.equal(roleHasPermission("MANAGER", PERMISSIONS.PAYMENT_SETTINGS_MANAGE), false);
   assert.equal(roleHasPermission("ACCOUNTANT", PERMISSIONS.E_INVOICE_MANAGE), true);
   assert.equal(roleHasPermission("MANAGER", PERMISSIONS.E_INVOICE_MANAGE), false);
 });

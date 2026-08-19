@@ -1,9 +1,7 @@
 import { KeyRound, Loader2, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../api/client";
-import AuditLogPanel from "../components/AuditLogPanel";
 import { useAuth } from "../auth/AuthContext";
-import { PERMISSIONS } from "../auth/permissions";
 
 const ROLE_LABELS = {
   OWNER: "Chủ cửa hàng",
@@ -18,7 +16,7 @@ const STAFF_ROLES = ["ADMIN", "MANAGER", "CASHIER", "WAREHOUSE", "ACCOUNTANT"];
 const emptyForm = { fullName: "", email: "", password: "", role: "CASHIER" };
 
 export default function TeamPage() {
-  const { user: currentUser, can } = useAuth();
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
@@ -168,7 +166,6 @@ export default function TeamPage() {
           </div>
         )}
       </section>
-      {can(PERMISSIONS.AUDIT_VIEW) && <AuditLogPanel />}
     </div>
   );
 }
