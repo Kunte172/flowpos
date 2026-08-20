@@ -38,6 +38,16 @@ function AppShell() {
     if (pages[pageId] && can(PAGE_PERMISSIONS[pageId])) setActive(pageId);
   };
 
+  useEffect(() => {
+    const pageFromUrl = new URLSearchParams(window.location.search).get("page");
+    if (pageFromUrl) navigate(pageFromUrl);
+    const onServiceWorkerMessage = (event) => {
+      if (event.data?.type === "FLOWPOS_NAVIGATE") navigate(event.data.page);
+    };
+    navigator.serviceWorker?.addEventListener("message", onServiceWorkerMessage);
+    return () => navigator.serviceWorker?.removeEventListener("message", onServiceWorkerMessage);
+  }, [can]);
+
   return (
     <div className="min-h-screen bg-slate-50">
       <Sidebar active={allowedActive} onChange={navigate} open={menuOpen} onClose={() => setMenuOpen(false)} lowStock={totals.lowStock} />

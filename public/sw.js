@@ -1,4 +1,4 @@
-const CACHE_NAME = "flowpos-shell-v1.7.0";
+const CACHE_NAME = "flowpos-shell-v1.7.1";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/flowpos-192.png", "/icons/flowpos-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -28,4 +28,18 @@ self.addEventListener("fetch", (event) => {
     if (response.ok) caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
     return response;
   })));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const page = event.notification.data?.page || "dashboard";
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
+    const client = clients[0];
+    if (client) {
+      await client.focus();
+      client.postMessage({ type: "FLOWPOS_NAVIGATE", page });
+      return;
+    }
+    await self.clients.openWindow(`/?page=${encodeURIComponent(page)}`);
+  }));
 });
