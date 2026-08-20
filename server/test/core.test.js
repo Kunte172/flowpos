@@ -118,6 +118,17 @@ test("menu mobile khóa cuộn nền và PWA có đủ cấu hình cài đặt",
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.icons.some((icon) => icon.sizes === "512x512"), true);
   assert.match(serviceWorker, /url\.pathname\.startsWith\("\/api\/"\)/);
+  assert.match(serviceWorker, /notificationclick/);
+});
+
+test("bán hàng thành công được lưu ở chuông và gửi thông báo thiết bị khi đã cho phép", async () => {
+  const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
+  const notificationCenter = await readFile(new URL("../../src/components/NotificationCenter.jsx", import.meta.url), "utf8");
+  const deviceNotifications = await readFile(new URL("../../src/utils/deviceNotifications.js", import.meta.url), "utf8");
+  assert.match(posPage, /announceSaleCompleted\(order, user\.storeName\)/);
+  assert.match(notificationCenter, /Bật thông báo trên thiết bị/);
+  assert.match(notificationCenter, /flowpos\.notifications\.sales/);
+  assert.match(deviceNotifications, /registration\.showNotification/);
 });
 
 test("nhập Excel hỗ trợ 5.000 sản phẩm và chia lô Neon", async () => {

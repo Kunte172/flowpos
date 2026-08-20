@@ -1,8 +1,10 @@
-import { Bell, CheckCheck, FileClock, Landmark, PackageX, RefreshCw, ShoppingBag, TriangleAlert } from "lucide-react";
+import { Bell, BellRing, CheckCheck, FileClock, Landmark, PackageX, ReceiptText, RefreshCw, ShoppingBag, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
 import { useApp } from "../store/AppContext";
+import { deviceNotificationPermission, requestDeviceNotificationPermission, SALE_COMPLETED_EVENT } from "../utils/deviceNotifications";
+import { money, shortDate } from "../utils/format";
 
 function signature(items) {
   return items.map((item) => `${item.id}:${item.stock ?? item.status ?? ""}`).sort().join("|");
@@ -13,12 +15,29 @@ export default function NotificationCenter({ navigate }) {
   const { products, orders, paymentSettings, refresh, loading } = useApp();
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState([]);
+  const [saleEvents, setSaleEvents] = useState([]);
+  const [devicePermission, setDevicePermission] = useState(() => deviceNotificationPermission());
   const rootRef = useRef(null);
-  const storageKey = `flowpos.notifications.seen.${user.storeId || user.storeName}.${user.id}`;
+  const identity = `${user.storeId || user.storeName}.${user.id}`;
+  const storageKey = `flowpos.notifications.seen.${identity}`;
+  const saleStorageKey = `flowpos.notifications.sales.${identity}`;
 
   useEffect(() => {
     try { setSeen(JSON.parse(localStorage.getItem(storageKey) || "[]")); } catch { setSeen([]); }
-  }, [storageKey]);
+    try { setSaleEvents(JSON.parse(localStorage.getItem(saleStorageKey) || "[]")); } catch { setSaleEvents([]); }
+  }, [saleStorageKey, storageKey]);
+
+  useEffect(() => {
+    const rememberSale = (event) => {
+      setSaleEvents((current) => {
+        const next = [event.detail, ...current.filter((item) => item.id !== event.detail.id)].slice(0, 10);
+        localStorage.setItem(saleStorageKey, JSON.stringify(next));
+        return next;
+      });
+    };
+    window.addEventListener(SALE_COMPLETED_EVENT, rememberSale);
+    return () => window.removeEventListener(SALE_COMPLETED_EVENT, rememberSale);
+  }, [saleStorageKey]);
 
   const notifications = useMemo(() => {
     const activeProducts = products.filter((product) => product.isForSale !== false);
@@ -26,7 +45,15 @@ export default function NotificationCenter({ navigate }) {
     const lowStock = activeProducts.filter((product) => product.stock > 0 && product.stock <= product.minStock);
     const pendingOrders = orders.filter((order) => ["Đang xử lý", "Đang giao"].includes(order.status));
     const eInvoiceDrafts = orders.filter((order) => order.eInvoice?.status === "DRAFT");
-    const items = [];
+    const orderPage = can(PERMISSIONS.ORDERS_VIEW) ? "orders" : "pos";
+    const items = saleEvents.map((sale) => ({
+      id: `sale:${sale.id}`,
+      title: `Thanh toán thành công · ${sale.id}`,
+      description: `${sale.customer} · ${money(sale.total)} · ${shortDate(sale.createdAt)}`,
+      page: orderPage,
+      icon: ReceiptText,
+      tone: "bg-emerald-50 text-emerald-700",
+    }));
     const stockPage = can(PERMISSIONS.INVENTORY_VIEW) ? "inventory" : "dashboard";
     if (outOfStock.length) items.push({ id: `out:${signature(outOfStock)}`, title: `${outOfStock.length} sản phẩm đã hết hàng`, description: "Mở Kho & vật tư để nhập thêm hàng.", page: stockPage, icon: PackageX, tone: "bg-rose-50 text-rose-700" });
     if (lowStock.length) items.push({ id: `low:${signature(lowStock)}`, title: `${lowStock.length} sản phẩm sắp hết`, description: "Tồn kho đã chạm ngưỡng cảnh báo.", page: stockPage, icon: TriangleAlert, tone: "bg-amber-50 text-amber-700" });
@@ -34,7 +61,7 @@ export default function NotificationCenter({ navigate }) {
     if (eInvoiceDrafts.length && can(PERMISSIONS.E_INVOICE_MANAGE)) items.push({ id: `einvoice:${signature(eInvoiceDrafts)}`, title: `${eInvoiceDrafts.length} bản nháp hóa đơn điện tử`, description: "Bản nháp chưa được phát hành qua nhà cung cấp.", page: "orders", icon: FileClock, tone: "bg-violet-50 text-violet-700" });
     if (!paymentSettings.configured && can(PERMISSIONS.PAYMENT_SETTINGS_MANAGE)) items.push({ id: "vietqr:not-configured", title: "Chưa cấu hình VietQR", description: "Cấu hình tài khoản ngân hàng để tạo QR thanh toán.", page: "orders", icon: Landmark, tone: "bg-slate-100 text-slate-700" });
     return items;
-  }, [can, orders, paymentSettings.configured, products]);
+  }, [can, orders, paymentSettings.configured, products, saleEvents]);
 
   const unread = notifications.filter((item) => !seen.includes(item.id)).length;
   const persistSeen = (next) => {
@@ -47,9 +74,14 @@ export default function NotificationCenter({ navigate }) {
     navigate(item.page);
     setOpen(false);
   };
+  const enableDeviceNotifications = async () => {
+    const permission = await requestDeviceNotificationPermission();
+    setDevicePermission(permission);
+  };
 
   useEffect(() => {
     if (!open) return undefined;
+    setDevicePermission(deviceNotificationPermission());
     const close = (event) => {
       if (event.key === "Escape" || (event.type === "pointerdown" && !rootRef.current?.contains(event.target))) setOpen(false);
     };
@@ -67,8 +99,14 @@ export default function NotificationCenter({ navigate }) {
       {unread > 0 && <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-extrabold leading-5 text-white ring-2 ring-white">{unread > 9 ? "9+" : unread}</span>}
     </button>
     {open && <section className="fixed inset-x-3 top-20 z-80 max-h-[calc(100dvh-6rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:absolute sm:inset-auto sm:right-0 sm:top-12 sm:w-96" aria-label="Trung tâm thông báo">
-      <header className="flex items-center gap-3 border-b border-slate-100 px-4 py-3"><div><h2 className="font-extrabold text-slate-900">Thông báo</h2><p className="text-xs text-slate-500">{unread} chưa đọc · {notifications.length} cảnh báo</p></div><button type="button" onClick={() => refresh()} disabled={loading} title="Làm mới dữ liệu" className="ml-auto rounded-lg border border-slate-200 p-2 text-slate-500 disabled:opacity-40"><RefreshCw size={15} className={loading ? "animate-spin" : ""} /></button>{unread > 0 && <button type="button" onClick={() => persistSeen([...seen, ...notifications.map((item) => item.id)])} title="Đánh dấu tất cả đã đọc" className="rounded-lg border border-slate-200 p-2 text-emerald-700"><CheckCheck size={16} /></button>}</header>
-      <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain p-2 sm:max-h-112">{notifications.map((item) => { const Icon = item.icon; const isUnread = !seen.includes(item.id); return <button type="button" key={item.id} onClick={() => openNotification(item)} className="flex w-full items-start gap-3 rounded-xl p-3 text-left hover:bg-slate-50"><span className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.tone}`}><Icon size={18} /></span><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><strong className="text-sm text-slate-900">{item.title}</strong>{isUnread && <span className="size-2 shrink-0 rounded-full bg-blue-600" />}</span><span className="mt-1 block text-xs leading-5 text-slate-500">{item.description}</span></span></button>; })}{!notifications.length && <div className="px-5 py-12 text-center"><CheckCheck className="mx-auto text-emerald-500" /><p className="mt-3 text-sm font-bold text-slate-700">Không có cảnh báo mới</p><p className="mt-1 text-xs text-slate-500">Tồn kho và đơn hàng đang ổn định.</p></div>}</div>
+      <header className="flex items-center gap-3 border-b border-slate-100 px-4 py-3"><div><h2 className="font-extrabold text-slate-900">Thông báo</h2><p className="text-xs text-slate-500">{unread} chưa đọc · {notifications.length} thông báo</p></div><button type="button" onClick={() => refresh()} disabled={loading} title="Làm mới dữ liệu" className="ml-auto rounded-lg border border-slate-200 p-2 text-slate-500 disabled:opacity-40"><RefreshCw size={15} className={loading ? "animate-spin" : ""} /></button>{unread > 0 && <button type="button" onClick={() => persistSeen([...seen, ...notifications.map((item) => item.id)])} title="Đánh dấu tất cả đã đọc" className="rounded-lg border border-slate-200 p-2 text-emerald-700"><CheckCheck size={16} /></button>}</header>
+      <div className="max-h-[calc(100dvh-13rem)] overflow-y-auto overscroll-contain p-2 sm:max-h-96">{notifications.map((item) => { const Icon = item.icon; const isUnread = !seen.includes(item.id); return <button type="button" key={item.id} onClick={() => openNotification(item)} className="flex w-full items-start gap-3 rounded-xl p-3 text-left hover:bg-slate-50"><span className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.tone}`}><Icon size={18} /></span><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><strong className="text-sm text-slate-900">{item.title}</strong>{isUnread && <span className="size-2 shrink-0 rounded-full bg-blue-600" />}</span><span className="mt-1 block text-xs leading-5 text-slate-500">{item.description}</span></span></button>; })}{!notifications.length && <div className="px-5 py-10 text-center"><CheckCheck className="mx-auto text-emerald-500" /><p className="mt-3 text-sm font-bold text-slate-700">Không có thông báo mới</p><p className="mt-1 text-xs text-slate-500">Tồn kho và đơn hàng đang ổn định.</p></div>}</div>
+      <footer className="border-t border-slate-100 p-3">
+        {devicePermission === "default" && <button type="button" onClick={enableDeviceNotifications} className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-extrabold text-white"><BellRing size={16} /> Bật thông báo trên thiết bị</button>}
+        {devicePermission === "granted" && <p className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-700"><CheckCheck size={16} /> Đã bật thông báo giao dịch trên thiết bị</p>}
+        {devicePermission === "denied" && <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-center text-xs font-semibold text-amber-800">Thông báo đang bị chặn. Hãy cho phép trong cài đặt của trình duyệt hoặc ứng dụng.</p>}
+        {devicePermission === "unsupported" && <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-center text-xs font-semibold text-slate-500">Thiết bị này chưa hỗ trợ thông báo web an toàn.</p>}
+      </footer>
     </section>}
   </div>;
 }

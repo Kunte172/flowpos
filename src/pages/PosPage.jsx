@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import SaleSuccessModal from "../components/SaleSuccessModal";
 import { useApp } from "../store/AppContext";
 import { money } from "../utils/format";
+import { announceSaleCompleted } from "../utils/deviceNotifications";
 import { buildVietQrUrl } from "../utils/vietqr";
 
 function normalized(value) {
@@ -95,6 +96,7 @@ export default function PosPage() {
       setPaymentMethod("QR ngân hàng");
       checkoutRequestKey.current = crypto.randomUUID();
       setSuccess(order);
+      void announceSaleCompleted(order, user.storeName);
     } catch (error) {
       setPaymentError(error.message);
     } finally {
