@@ -1,34 +1,15 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Minus, Percent, Plus, RefreshCw, Search, ShoppingCart, Trash2, X } from "lucide-react";
-import { memo, useDeferredValue, useMemo, useRef, useState } from "react";
+import { Minus, Percent, Plus, Search, ShoppingCart, Trash2, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import SaleSuccessModal from "../components/SaleSuccessModal";
 import { useApp } from "../store/AppContext";
 import { money } from "../utils/format";
-import { announceSaleCompleted } from "../utils/deviceNotifications";
 import { buildVietQrUrl } from "../utils/vietqr";
 
 function normalized(value) {
   return String(value || "").trim().toLocaleLowerCase("vi");
 }
-
-const ProductGrid = memo(function ProductGrid({ products, query, category, addToCart }) {
-  const deferredQuery = useDeferredValue(query);
-  const filtered = useMemo(() => products.filter((product) =>
-    product.isForSale !== false
-    && (category === "Tất cả" || product.category === category)
-    && `${product.name} ${product.sku}`.toLocaleLowerCase("vi").includes(deferredQuery.toLocaleLowerCase("vi"))), [category, deferredQuery, products]);
-
-  return <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-    {filtered.map((product) => <button key={product.id} disabled={!product.stock} onClick={() => addToCart(product)} className="min-w-0 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
-      <div className="flex items-start justify-between"><span className="grid size-11 place-items-center rounded-xl bg-blue-50 text-blue-600"><ShoppingCart size={20} /></span><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${product.stock <= product.minStock ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>Còn {product.stock}</span></div>
-      <p className="mt-4 line-clamp-2 min-h-10 break-words text-sm font-extrabold text-slate-900">{product.name}</p>
-      <p className="mt-1 truncate text-xs text-slate-400">{product.sku} · {product.unit}</p>
-      <div className="mt-3 text-right"><p className="text-[10px] uppercase text-slate-400">Giá bán</p><p className="truncate text-lg font-extrabold text-blue-700">{money(product.price)}</p></div>
-    </button>)}
-    {!filtered.length && <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-14 text-center text-sm font-semibold text-slate-500">Không có sản phẩm đang kinh doanh phù hợp.</div>}
-  </div>;
-});
 
 export default function PosPage() {
   const { user } = useAuth();
@@ -45,11 +26,11 @@ export default function PosPage() {
   const [paymentError, setPaymentError] = useState("");
   const [discountType, setDiscountType] = useState("PERCENT");
   const [discountValue, setDiscountValue] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState("QR ngân hàng");
-  const [qrRevision, setQrRevision] = useState(0);
   const checkoutRequestKey = useRef(crypto.randomUUID());
-  const categories = useMemo(() => ["Tất cả", ...new Set(products.filter((product) => product.isForSale !== false).map((product) => product.category))], [products]);
-  const deferredCustomerQuery = useDeferredValue(customerQuery);
+  const categories = ["Tất cả", ...new Set(products.map((product) => product.category))];
+  const filtered = useMemo(() => products.filter((product) =>
+    (category === "Tất cả" || product.category === category)
+    && `${product.name} ${product.sku} ${product.supplierName || ""}`.toLowerCase().includes(query.toLowerCase())), [category, products, query]);
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const numericDiscount = Math.max(0, Number(discountValue) || 0);
   const discountAmount = discountType === "PERCENT"
@@ -57,10 +38,9 @@ export default function PosPage() {
     : Math.min(numericDiscount, subtotal);
   const grandTotal = subtotal - discountAmount;
   const checkoutQrUrl = buildVietQrUrl(paymentSettings, grandTotal, "THANH TOAN FLOWPOS");
-  const refreshedQrUrl = checkoutQrUrl ? `${checkoutQrUrl}&refresh=${qrRevision}` : "";
 
   const customerSuggestions = useMemo(() => {
-    const keyword = normalized(deferredCustomerQuery);
+    const keyword = normalized(customerQuery);
     if (!keyword) return [];
     return customers
       .filter((customer) => `${customer.name} ${customer.phone || ""}`.toLocaleLowerCase("vi").includes(keyword))
@@ -70,7 +50,7 @@ export default function PosPage() {
         return bStarts - aStarts || (b.totalSpent || 0) - (a.totalSpent || 0) || a.name.localeCompare(b.name, "vi");
       })
       .slice(0, 3);
-  }, [deferredCustomerQuery, customers]);
+  }, [customerQuery, customers]);
 
   const pay = async (event) => {
     event.preventDefault();
@@ -93,10 +73,8 @@ export default function PosPage() {
       setCustomerPhone("");
       setCustomerSuggestionsOpen(false);
       setDiscountValue(0);
-      setPaymentMethod("QR ngân hàng");
       checkoutRequestKey.current = crypto.randomUUID();
       setSuccess(order);
-      void announceSaleCompleted(order, user.storeName);
     } catch (error) {
       setPaymentError(error.message);
     } finally {
@@ -112,11 +90,19 @@ export default function PosPage() {
   };
 
   return (
-    <div className="grid min-w-0 min-h-[calc(100vh-8rem)] gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
-      <section className="min-w-0">
-        <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} /><input value={query} onChange={(e) => setQuery(e.target.value)} className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-4 text-sm shadow-sm focus:border-blue-400" placeholder="Tìm theo tên hoặc mã sản phẩm..." /></div>
+    <div className="grid min-h-[calc(100vh-8rem)] gap-6 xl:grid-cols-[1fr_390px]">
+      <section>
+        <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} /><input value={query} onChange={(e) => setQuery(e.target.value)} className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-4 text-sm shadow-sm focus:border-blue-400" placeholder="Tìm theo tên, mã hoặc nhà phân phối..." /></div>
         <div className="mt-4 flex gap-2 overflow-x-auto pb-2">{categories.map((item) => <button onClick={() => setCategory(item)} key={item} className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${category === item ? "bg-blue-600 text-white" : "border border-slate-200 bg-white text-slate-600 hover:border-blue-300"}`}>{item}</button>)}</div>
-        <ProductGrid products={products} query={query} category={category} addToCart={addToCart} />
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((product) => <motion.button whileHover={{ y: -4 }} key={product.id} disabled={!product.stock} onClick={() => addToCart(product)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
+            <div className="flex items-start justify-between"><span className="grid size-11 place-items-center rounded-xl bg-blue-50 text-blue-600"><ShoppingCart size={20} /></span><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${product.stock <= product.minStock ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>Còn {product.stock}</span></div>
+            <p className="mt-4 line-clamp-2 min-h-10 text-sm font-extrabold text-slate-900">{product.name}</p>
+            <p className="mt-1 text-xs text-slate-400">{product.sku} · {product.unit}</p>
+            <p className="mt-2 truncate text-xs font-semibold text-slate-500" title={product.supplierName}>NPP: {product.supplierName || "Chưa cập nhật"}</p>
+            {product.listPrice && <p className="mt-2 text-xs text-slate-400 line-through">Niêm yết {money(product.listPrice)}</p>}<div className="mt-2 flex items-end justify-between gap-2"><div><p className="text-[10px] uppercase text-slate-400">Giá nhập</p><p className="text-xs font-bold text-slate-600">{money(product.purchasePrice || 0)}</p></div><div className="text-right"><p className="text-[10px] uppercase text-slate-400">Giá bán {product.listPrice ? `(-${product.saleDiscountPercent || 0}%)` : ""}</p><p className="text-lg font-extrabold text-blue-700">{money(product.price)}</p></div></div>
+          </motion.button>)}
+        </div>
       </section>
 
       <aside className="h-fit rounded-2xl border border-slate-200 bg-white shadow-sm xl:sticky xl:top-24">
@@ -134,9 +120,9 @@ export default function PosPage() {
         </label>
         <label className="mt-4 block text-sm font-bold">Số điện thoại khách hàng<input name="customerPhone" value={customerPhone} onChange={(event) => { setCustomerPhone(event.target.value); setCustomerId(null); }} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 font-normal" placeholder="Tự điền khi chọn khách đã có" /></label>
         <div className="mt-4 rounded-2xl border border-slate-200 p-4"><div className="flex items-center gap-2 text-sm font-bold text-slate-800"><Percent size={17} className="text-emerald-600" /> Chiết khấu</div><div className="mt-3 grid grid-cols-2 rounded-xl bg-slate-100 p-1"><button type="button" onClick={() => { setDiscountType("PERCENT"); setDiscountValue(0); }} className={`rounded-lg px-3 py-2 text-xs font-bold ${discountType === "PERCENT" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}>Theo phần trăm (%)</button><button type="button" onClick={() => { setDiscountType("AMOUNT"); setDiscountValue(0); }} className={`rounded-lg px-3 py-2 text-xs font-bold ${discountType === "AMOUNT" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}>Theo số tiền</button></div><label className="mt-3 block text-xs font-bold text-slate-600">{discountType === "PERCENT" ? "Phần trăm chiết khấu" : "Số tiền chiết khấu"}<div className="relative mt-1.5"><input required type="number" min="0" max={discountType === "PERCENT" ? 100 : subtotal} step="1" value={discountValue} onChange={(event) => setDiscountValue(event.target.value)} className="h-11 w-full rounded-xl border border-slate-200 px-3 pr-12 text-sm font-normal" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{discountType === "PERCENT" ? "%" : "đ"}</span></div></label><div className="mt-3 flex justify-between border-t border-slate-100 pt-3 text-sm"><span className="text-slate-500">Được giảm</span><strong className="text-emerald-700">-{money(discountAmount)}</strong></div></div>
-        <label className="mt-4 block text-sm font-bold">Phương thức<select name="payment" value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 font-normal"><option>QR ngân hàng</option><option>Tiền mặt</option></select></label>
+        <label className="mt-4 block text-sm font-bold">Phương thức<select name="payment" className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 font-normal"><option>QR ngân hàng</option><option>Tiền mặt</option><option>Chuyển khoản</option></select></label>
         {paymentError && <p className="mt-4 rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{paymentError}</p>}
-        {paymentMethod === "QR ngân hàng" && (refreshedQrUrl ? <div className="mt-5 rounded-2xl bg-blue-50 p-4 text-center text-blue-700"><img key={qrRevision} src={refreshedQrUrl} alt="Mã VietQR thanh toán" className="mx-auto max-h-80 w-full rounded-xl object-contain" /><p className="mt-2 text-xs font-bold">VietQR đã điền sẵn {money(grandTotal)}</p><button type="button" onClick={() => setQrRevision((value) => value + 1)} className="mx-auto mt-3 inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-extrabold text-blue-700 shadow-sm"><RefreshCw size={15} /> Làm mới QR</button></div> : <div className="mt-5 rounded-2xl bg-amber-50 p-4 text-center text-sm font-semibold text-amber-800">Chưa cấu hình VietQR. OWNER/ADMIN cấu hình tại “Đơn hàng & hóa đơn”.</div>)}
+        {checkoutQrUrl ? <div className="mt-5 rounded-2xl bg-blue-50 p-4 text-center text-blue-700"><img src={checkoutQrUrl} alt="Mã VietQR thanh toán" className="mx-auto max-h-80 w-full rounded-xl object-contain" /><p className="mt-2 text-xs font-bold">VietQR đã điền sẵn {money(grandTotal)}</p></div> : <div className="mt-5 rounded-2xl bg-amber-50 p-4 text-center text-sm font-semibold text-amber-800">Chưa cấu hình VietQR. OWNER/ADMIN cấu hình tại “Đơn hàng & hóa đơn”.</div>}
         </div>
         <div className="shrink-0 border-t border-slate-100 bg-white px-6 py-4"><button disabled={paying} className="w-full rounded-xl bg-blue-600 py-3 font-extrabold text-white hover:bg-blue-700 disabled:opacity-60">{paying ? "Đang xử lý..." : "Xác nhận đã thanh toán"}</button></div>
       </motion.form></motion.div>}</AnimatePresence>
