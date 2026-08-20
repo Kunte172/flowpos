@@ -21,14 +21,14 @@ router.get("/", authenticate, authorizePermission(PERMISSIONS.DASHBOARD_VIEW), a
 
   const revenueData = Array(12).fill(0);
   for (const order of revenueOrders) revenueData[order.createdAt.getMonth()] += order.total;
-  const lowProducts = products.filter((product) => product.stock <= product.minStock).slice(0, 10);
+  const lowProducts = products.filter((product) => product.isForSale && product.stock <= product.minStock).slice(0, 10);
 
   res.json({
     totals: {
       revenue: revenue._sum.total || 0,
       orderCount,
       customers: customerCount,
-      lowStock: products.filter((product) => product.stock <= product.minStock).length,
+      lowStock: products.filter((product) => product.isForSale && product.stock <= product.minStock).length,
       revenueData,
     },
     lowProducts,

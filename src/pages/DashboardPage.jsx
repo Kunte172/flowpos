@@ -13,7 +13,7 @@ export default function DashboardPage({ navigate }) {
   const [stockPage, setStockPage] = useState(1);
   const stockPageSize = 5;
   const lowProducts = useMemo(() => products
-    .filter((product) => product.stock <= product.minStock)
+    .filter((product) => product.isForSale !== false && product.stock <= product.minStock)
     .sort((a, b) => Number(a.stock > 0) - Number(b.stock > 0) || a.stock - b.stock || a.name.localeCompare(b.name, "vi")), [products]);
   const stockTotalPages = Math.max(1, Math.ceil(lowProducts.length / stockPageSize));
   const pagedLowProducts = lowProducts.slice((stockPage - 1) * stockPageSize, stockPage * stockPageSize);

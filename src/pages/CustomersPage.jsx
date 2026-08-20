@@ -1,5 +1,5 @@
 import { Pencil, Phone, Search, Trash2, UserPlus, Users, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
 import { useApp } from "../store/AppContext";
@@ -14,9 +14,10 @@ export default function CustomersPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const deferredQuery = useDeferredValue(query);
 
   const filtered = useMemo(() => customers.filter((item) =>
-    `${item.name} ${item.phone || ""}`.toLowerCase().includes(query.toLowerCase())), [customers, query]);
+    `${item.name} ${item.phone || ""}`.toLowerCase().includes(deferredQuery.toLowerCase())), [customers, deferredQuery]);
   const selected = customers.find((item) => item.id === selectedId) || null;
   const editing = formMode === "edit" ? selected : null;
 

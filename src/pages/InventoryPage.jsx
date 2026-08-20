@@ -1,5 +1,5 @@
 import { AlertTriangle, Boxes, Eye, PackagePlus, Pencil, Search, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import ProductExcelTools from "../components/ProductExcelTools";
 import ProductFormModal from "../components/ProductFormModal";
 import BulkStockReceiptModal from "../components/BulkStockReceiptModal";
@@ -27,11 +27,12 @@ export default function InventoryPage() {
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  const deferredQuery = useDeferredValue(query);
   const suggestions = useMemo(() => buildInventorySuggestions(products), [products]);
 
   const filtered = useMemo(() => products.filter((product) =>
     (!onlyLow || product.stock <= product.minStock)
-    && `${product.name} ${product.sku} ${product.category}`.toLowerCase().includes(query.toLowerCase())), [onlyLow, products, query]);
+    && `${product.name} ${product.sku} ${product.category}`.toLowerCase().includes(deferredQuery.toLowerCase())), [onlyLow, products, deferredQuery]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pagedProducts = filtered.slice((page - 1) * pageSize, page * pageSize);
 
@@ -99,7 +100,7 @@ export default function InventoryPage() {
               {pagedProducts.map((product) => {
                 const low = product.stock <= product.minStock;
                 return <tr key={product.id} className="border-t border-slate-100">
-                  <td className="px-5 py-4"><div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-600"><Boxes size={18} /></span><div><p className="font-bold">{product.name}</p><p className="text-xs text-slate-400">{product.sku}</p></div></div></td>
+                  <td className="px-5 py-4"><div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600"><Boxes size={18} /></span><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="font-bold">{product.name}</p>{product.isForSale === false && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-extrabold text-slate-600">Ngừng kinh doanh</span>}</div><p className="text-xs text-slate-400">{product.sku}</p></div></div></td>
                   <td className="px-5 py-4 text-slate-500">{product.category}</td>
                   <td className="px-5 py-4"><p className="text-xs text-slate-400">Niêm yết <strong className="text-slate-600">{product.listPrice ? money(product.listPrice) : "—"}</strong></p><p className="mt-1 text-xs text-slate-400">Nhập <strong className="text-emerald-700">{money(product.purchasePrice || 0)}</strong>{product.listPrice ? ` (-${product.purchaseDiscountPercent || 0}%)` : ""}</p><p className="mt-1 text-xs text-slate-400">Bán <strong className="text-blue-700">{money(product.price)}</strong>{product.listPrice ? ` (-${product.saleDiscountPercent || 0}%)` : ""}</p></td>
                   <td className="px-5 py-4"><span className={`rounded-full px-2 py-1 text-xs font-extrabold ${low ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{product.stock} {product.unit}</span><p className="mt-1 text-[10px] text-slate-400">Ngưỡng: {product.minStock}</p></td>

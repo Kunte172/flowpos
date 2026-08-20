@@ -74,9 +74,9 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
   try {
     order = await prisma.$transaction(async (tx) => {
     const products = await tx.product.findMany({
-      where: { id: { in: productIds }, storeId, isActive: true },
+      where: { id: { in: productIds }, storeId, isActive: true, isForSale: true },
     });
-    if (products.length !== productIds.length) throw new HttpError(404, "Một hoặc nhiều vật tư không còn tồn tại.");
+    if (products.length !== productIds.length) throw new HttpError(409, "Một hoặc nhiều sản phẩm đã ngừng kinh doanh hoặc không còn tồn tại.");
 
     const productMap = new Map(products.map((product) => [product.id, product]));
     const lines = input.items.map((item) => {

@@ -84,11 +84,12 @@ test("API hóa đơn không làm lộ requestKey nội bộ", () => {
 });
 
 test("migration nâng cấp tính năng là mới nhất và tương thích dữ liệu cũ", async () => {
-  assert.equal(LATEST_MIGRATION, "20260818000000_feature_upgrade");
+  assert.equal(LATEST_MIGRATION, "20260820000000_product_sale_status");
   const schema = await readFile(new URL("../prisma/schema.prisma", import.meta.url), "utf8");
   const hardeningMigration = await readFile(new URL("../prisma/migrations/20260815040000_cloud_hardening/migration.sql", import.meta.url), "utf8");
   const operationsMigration = await readFile(new URL("../prisma/migrations/20260815050000_operations_upgrade/migration.sql", import.meta.url), "utf8");
   const featureMigration = await readFile(new URL("../prisma/migrations/20260818000000_feature_upgrade/migration.sql", import.meta.url), "utf8");
+  const saleStatusMigration = await readFile(new URL("../prisma/migrations/20260820000000_product_sale_status/migration.sql", import.meta.url), "utf8");
   assert.doesNotMatch(schema, /model Branch|branchId/);
   assert.match(schema, /model StockReceipt/);
   assert.match(schema, /model AuditLog/);
@@ -98,6 +99,25 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   assert.match(operationsMigration, /Customer_storeId_phone_key/);
   assert.match(featureMigration, /ADD COLUMN "isActive" BOOLEAN NOT NULL DEFAULT true/);
   assert.match(featureMigration, /ADD COLUMN "eInvoiceStatus" TEXT NOT NULL DEFAULT 'NONE'/);
+  assert.match(saleStatusMigration, /ADD COLUMN "isForSale" BOOLEAN NOT NULL DEFAULT true/);
+});
+
+test("sản phẩm ngừng kinh doanh bị chặn ở POS và giao diện không lộ giá nhập", async () => {
+  const orderRoutes = await readFile(new URL("../src/routes/orders.routes.js", import.meta.url), "utf8");
+  const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
+  assert.match(orderRoutes, /isForSale: true/);
+  assert.match(posPage, /product\.isForSale !== false/);
+  assert.doesNotMatch(posPage, /Giá nhập/);
+});
+
+test("menu mobile khóa cuộn nền và PWA có đủ cấu hình cài đặt", async () => {
+  const sidebar = await readFile(new URL("../../src/components/Sidebar.jsx", import.meta.url), "utf8");
+  const manifest = JSON.parse(await readFile(new URL("../../public/manifest.webmanifest", import.meta.url), "utf8"));
+  const serviceWorker = await readFile(new URL("../../public/sw.js", import.meta.url), "utf8");
+  assert.match(sidebar, /document\.body\.style\.overflow = "hidden"/);
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.icons.some((icon) => icon.sizes === "512x512"), true);
+  assert.match(serviceWorker, /url\.pathname\.startsWith\("\/api\/"\)/);
 });
 
 test("nhập Excel hỗ trợ 5.000 sản phẩm và chia lô Neon", async () => {

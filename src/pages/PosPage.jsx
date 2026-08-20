@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Minus, Percent, Plus, RefreshCw, Search, ShoppingCart, Trash2, X } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { memo, useDeferredValue, useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import SaleSuccessModal from "../components/SaleSuccessModal";
 import { useApp } from "../store/AppContext";
@@ -10,6 +10,24 @@ import { buildVietQrUrl } from "../utils/vietqr";
 function normalized(value) {
   return String(value || "").trim().toLocaleLowerCase("vi");
 }
+
+const ProductGrid = memo(function ProductGrid({ products, query, category, addToCart }) {
+  const deferredQuery = useDeferredValue(query);
+  const filtered = useMemo(() => products.filter((product) =>
+    product.isForSale !== false
+    && (category === "Tất cả" || product.category === category)
+    && `${product.name} ${product.sku}`.toLocaleLowerCase("vi").includes(deferredQuery.toLocaleLowerCase("vi"))), [category, deferredQuery, products]);
+
+  return <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+    {filtered.map((product) => <button key={product.id} disabled={!product.stock} onClick={() => addToCart(product)} className="min-w-0 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
+      <div className="flex items-start justify-between"><span className="grid size-11 place-items-center rounded-xl bg-blue-50 text-blue-600"><ShoppingCart size={20} /></span><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${product.stock <= product.minStock ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>Còn {product.stock}</span></div>
+      <p className="mt-4 line-clamp-2 min-h-10 break-words text-sm font-extrabold text-slate-900">{product.name}</p>
+      <p className="mt-1 truncate text-xs text-slate-400">{product.sku} · {product.unit}</p>
+      <div className="mt-3 text-right"><p className="text-[10px] uppercase text-slate-400">Giá bán</p><p className="truncate text-lg font-extrabold text-blue-700">{money(product.price)}</p></div>
+    </button>)}
+    {!filtered.length && <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-14 text-center text-sm font-semibold text-slate-500">Không có sản phẩm đang kinh doanh phù hợp.</div>}
+  </div>;
+});
 
 export default function PosPage() {
   const { user } = useAuth();
@@ -29,10 +47,8 @@ export default function PosPage() {
   const [paymentMethod, setPaymentMethod] = useState("QR ngân hàng");
   const [qrRevision, setQrRevision] = useState(0);
   const checkoutRequestKey = useRef(crypto.randomUUID());
-  const categories = ["Tất cả", ...new Set(products.map((product) => product.category))];
-  const filtered = useMemo(() => products.filter((product) =>
-    (category === "Tất cả" || product.category === category)
-    && `${product.name} ${product.sku}`.toLowerCase().includes(query.toLowerCase())), [category, products, query]);
+  const categories = useMemo(() => ["Tất cả", ...new Set(products.filter((product) => product.isForSale !== false).map((product) => product.category))], [products]);
+  const deferredCustomerQuery = useDeferredValue(customerQuery);
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const numericDiscount = Math.max(0, Number(discountValue) || 0);
   const discountAmount = discountType === "PERCENT"
@@ -43,7 +59,7 @@ export default function PosPage() {
   const refreshedQrUrl = checkoutQrUrl ? `${checkoutQrUrl}&refresh=${qrRevision}` : "";
 
   const customerSuggestions = useMemo(() => {
-    const keyword = normalized(customerQuery);
+    const keyword = normalized(deferredCustomerQuery);
     if (!keyword) return [];
     return customers
       .filter((customer) => `${customer.name} ${customer.phone || ""}`.toLocaleLowerCase("vi").includes(keyword))
@@ -53,7 +69,7 @@ export default function PosPage() {
         return bStarts - aStarts || (b.totalSpent || 0) - (a.totalSpent || 0) || a.name.localeCompare(b.name, "vi");
       })
       .slice(0, 3);
-  }, [customerQuery, customers]);
+  }, [deferredCustomerQuery, customers]);
 
   const pay = async (event) => {
     event.preventDefault();
@@ -98,14 +114,7 @@ export default function PosPage() {
       <section className="min-w-0">
         <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} /><input value={query} onChange={(e) => setQuery(e.target.value)} className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-4 text-sm shadow-sm focus:border-blue-400" placeholder="Tìm theo tên hoặc mã sản phẩm..." /></div>
         <div className="mt-4 flex gap-2 overflow-x-auto pb-2">{categories.map((item) => <button onClick={() => setCategory(item)} key={item} className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${category === item ? "bg-blue-600 text-white" : "border border-slate-200 bg-white text-slate-600 hover:border-blue-300"}`}>{item}</button>)}</div>
-        <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-          {filtered.map((product) => <motion.button whileHover={{ y: -4 }} key={product.id} disabled={!product.stock} onClick={() => addToCart(product)} className="min-w-0 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
-            <div className="flex items-start justify-between"><span className="grid size-11 place-items-center rounded-xl bg-blue-50 text-blue-600"><ShoppingCart size={20} /></span><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${product.stock <= product.minStock ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>Còn {product.stock}</span></div>
-            <p className="mt-4 line-clamp-2 min-h-10 break-words text-sm font-extrabold text-slate-900">{product.name}</p>
-            <p className="mt-1 truncate text-xs text-slate-400">{product.sku} · {product.unit}</p>
-            {product.listPrice && <p className="mt-2 truncate text-xs text-slate-400 line-through">Niêm yết {money(product.listPrice)}</p>}<div className="mt-2 grid min-w-0 grid-cols-2 items-end gap-2"><div className="min-w-0"><p className="text-[10px] uppercase text-slate-400">Giá nhập</p><p className="truncate text-xs font-bold text-slate-600">{money(product.purchasePrice || 0)}</p></div><div className="min-w-0 text-right"><p className="truncate text-[10px] uppercase text-slate-400">Giá bán {product.listPrice ? `(-${product.saleDiscountPercent || 0}%)` : ""}</p><p className="truncate text-base font-extrabold text-blue-700 sm:text-lg">{money(product.price)}</p></div></div>
-          </motion.button>)}
-        </div>
+        <ProductGrid products={products} query={query} category={category} addToCart={addToCart} />
       </section>
 
       <aside className="h-fit rounded-2xl border border-slate-200 bg-white shadow-sm xl:sticky xl:top-24">
