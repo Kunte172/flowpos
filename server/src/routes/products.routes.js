@@ -24,6 +24,7 @@ const productSchema = z.object({
   stock: z.coerce.number().int().min(0).max(10_000_000),
   unit: z.string().trim().min(1).max(30),
   minStock: z.coerce.number().int().min(0).max(10_000_000),
+  isForSale: z.boolean().optional(),
 });
 const productUpdateSchema = productSchema.partial().refine(
   (value) => Object.keys(value).length > 0,
@@ -93,7 +94,7 @@ router.patch("/:id", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHand
   if (!current) throw new HttpError(404, "Không tìm thấy vật tư.");
   const pricing = calculateProductPricing({ ...current, ...input });
   const product = await prisma.product.update({ where: { id: current.id }, data: { ...input, ...pricing } });
-  await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_UPDATE", entityType: "Product", entityId: product.id, details: { sku: product.sku, name: product.name } });
+  await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_UPDATE", entityType: "Product", entityId: product.id, details: { sku: product.sku, name: product.name, isForSale: product.isForSale } });
   res.json({ product });
 }));
 

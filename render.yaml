@@ -42,6 +42,12 @@ services:
       - key: VITE_API_URL
         sync: false
     headers:
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache, no-store, must-revalidate
+      - path: /manifest.webmanifest
+        name: Cache-Control
+        value: public, max-age=3600
       - path: /*
         name: X-Content-Type-Options
         value: nosniff

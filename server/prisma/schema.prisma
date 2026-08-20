@@ -101,6 +101,7 @@ model Product {
   unit      String
   minStock  Int         @default(0)
   isActive  Boolean     @default(true)
+  isForSale Boolean     @default(true)
   orderItems OrderItem[]
   stockMovements StockMovement[]
   createdAt DateTime    @default(now())
@@ -108,6 +109,7 @@ model Product {
 
   @@unique([storeId, sku])
   @@index([storeId, isActive])
+  @@index([storeId, isActive, isForSale])
 }
 
 model Customer {

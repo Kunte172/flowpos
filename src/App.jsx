@@ -42,7 +42,7 @@ function AppShell() {
     <div className="min-h-screen bg-slate-50">
       <Sidebar active={allowedActive} onChange={navigate} open={menuOpen} onClose={() => setMenuOpen(false)} lowStock={totals.lowStock} />
       <div className="min-w-0 lg:pl-68">
-        <Topbar active={allowedActive} onMenu={() => setMenuOpen(true)} />
+        <Topbar active={allowedActive} onMenu={() => setMenuOpen(true)} navigate={navigate} />
         <main className="min-w-0 overflow-x-hidden p-4 sm:p-6 lg:p-8">
           {error && <div role="alert" className="mb-5 flex items-center justify-between gap-3 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700"><span>{error}</span><button onClick={refresh} className="rounded-lg bg-white px-3 py-1.5">Thử lại</button></div>}
           {slowLoading && !error && <div role="status" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">Máy chủ cloud đang khởi động. Lần truy cập đầu tiên có thể mất khoảng một phút, vui lòng giữ trang này mở.</div>}

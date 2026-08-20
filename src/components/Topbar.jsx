@@ -1,9 +1,10 @@
-import { Bell, LogOut, Menu, Search } from "lucide-react";
+import { LogOut, Menu, Search } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { navItems } from "./Sidebar";
+import NotificationCenter from "./NotificationCenter";
 
-export default function Topbar({ active, onMenu }) {
+export default function Topbar({ active, onMenu, navigate }) {
   const { user, logout } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
   const title = navItems.find((item) => item.id === active)?.label || "Tổng quan";
@@ -21,9 +22,7 @@ export default function Topbar({ active, onMenu }) {
           <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input className="h-10 w-64 rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm focus:border-blue-400 focus:bg-white" placeholder="Tìm đơn hàng, vật tư..." />
         </label>
-        <button aria-label="Thông báo" className="relative grid size-10 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:text-blue-600">
-          <Bell size={19} /><span className="absolute right-2 top-2 size-2 rounded-full bg-rose-500 ring-2 ring-white" />
-        </button>
+        <NotificationCenter navigate={navigate} />
         <div className="hidden text-right sm:block">
           <p className="max-w-36 truncate text-xs font-bold text-slate-800">{user.fullName}</p>
           <p className="max-w-36 truncate text-[11px] text-slate-500">{user.email}</p>

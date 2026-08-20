@@ -156,7 +156,7 @@ export function AppProvider({ children }) {
     setProducts((current) => current.map((item) => item.id === id ? product : item));
     setCart((current) => current
       .map((item) => item.id === id ? { ...item, ...product, quantity: Math.min(item.quantity, product.stock) } : item)
-      .filter((item) => item.quantity > 0));
+      .filter((item) => item.quantity > 0 && item.isForSale !== false));
     await refreshDashboard();
     return product;
   };
