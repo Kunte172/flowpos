@@ -108,6 +108,10 @@ test("sản phẩm ngừng kinh doanh bị chặn ở POS và giao diện không
   assert.match(orderRoutes, /isForSale: true/);
   assert.match(posPage, /product\.isForSale !== false/);
   assert.doesNotMatch(posPage, /Giá nhập/);
+  assert.doesNotMatch(posPage, /NPP:/);
+  assert.match(posPage, /grid-cols-2/);
+  assert.match(posPage, /showMobileCart/);
+  assert.match(posPage, /Xem thêm/);
 });
 
 test("menu mobile khóa cuộn nền và PWA có đủ cấu hình cài đặt", async () => {
