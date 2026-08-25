@@ -141,6 +141,9 @@ test("nhập Excel hỗ trợ 5.000 sản phẩm và chia lô Neon", async () =>
   assert.match(productRoutes, /max\(5_000\)/);
   assert.match(productRoutes, /IMPORT_CHUNK_SIZE = 200/);
   assert.match(excelTools, /tối đa 5\.000 sản phẩm/i);
+  assert.match(excelTools, /Nhập\/Xuất Excel/);
+  assert.match(excelTools, /if \(!open\)/);
+  assert.match(excelTools, /Thu gọn/);
 });
 
 test("đăng ký OWNER đầu tiên được khóa trong transaction PostgreSQL", async () => {

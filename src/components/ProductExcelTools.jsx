@@ -1,4 +1,4 @@
-import { Download, FileDown, FileSpreadsheet, Loader2, Upload, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Download, FileDown, FileSpreadsheet, Loader2, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 
 const loadXlsx = () => import("xlsx");
@@ -158,6 +158,7 @@ async function exportProducts(products) {
 
 export default function ProductExcelTools({ products, canManage, onImport }) {
   const inputRef = useRef(null);
+  const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState(null);
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
@@ -205,6 +206,13 @@ export default function ProductExcelTools({ products, canManage, onImport }) {
   const previewCreated = preview?.products.filter((product) => !existingSkus.has(product.sku)).length || 0;
   const previewUpdated = preview?.products.filter((product) => existingSkus.has(product.sku)).length || 0;
 
+  if (!open) {
+    return <button type="button" aria-expanded="false" onClick={() => setOpen(true)} className="inline-flex w-full items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-left shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 sm:w-auto">
+      <span className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><FileSpreadsheet size={18} /></span><span><strong className="block text-sm text-slate-900">Nhập/Xuất Excel</strong><span className="mt-0.5 block text-xs text-slate-500">Cập nhật nhanh kho hàng</span></span></span>
+      <ChevronDown size={18} className="shrink-0 text-slate-400" />
+    </button>;
+  }
+
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
@@ -213,6 +221,7 @@ export default function ProductExcelTools({ products, canManage, onImport }) {
           <a href="/mau-nhap-san-pham.xlsx" download className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-slate-600 hover:border-blue-200 hover:text-blue-700"><Download size={17} /> File mẫu</a>
           <button type="button" onClick={() => exportProducts(products)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-slate-600 hover:border-blue-200 hover:text-blue-700"><FileDown size={17} /> Xuất Excel</button>
           {canManage && <button type="button" onClick={() => inputRef.current?.click()} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"><Upload size={17} /> Nhập Excel</button>}
+          <button type="button" aria-expanded="true" onClick={() => setOpen(false)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-slate-500 hover:bg-slate-50"><ChevronUp size={17} /> Thu gọn</button>
           <input ref={inputRef} type="file" accept=".xlsx,.xls" onChange={chooseFile} className="hidden" />
         </div>
       </div>
