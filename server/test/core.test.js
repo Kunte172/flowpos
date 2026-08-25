@@ -146,6 +146,17 @@ test("nhập Excel hỗ trợ 5.000 sản phẩm và chia lô Neon", async () =>
   assert.match(excelTools, /Thu gọn/);
 });
 
+test("màn hình nhập kho mobile có tab riêng, cuộn độc lập và chia lô sản phẩm", async () => {
+  const stockModal = await readFile(new URL("../../src/components/BulkStockReceiptModal.jsx", import.meta.url), "utf8");
+  assert.match(stockModal, /mobileView/);
+  assert.match(stockModal, /Chọn hàng/);
+  assert.match(stockModal, /Phiếu nhập \(\{lines\.length\}\)/);
+  assert.match(stockModal, /h-\[100dvh\]/);
+  assert.match(stockModal, /overscroll-contain/);
+  assert.match(stockModal, /visibleCount/);
+  assert.match(stockModal, /grid-cols-2/);
+});
+
 test("đăng ký OWNER đầu tiên được khóa trong transaction PostgreSQL", async () => {
   const authRoute = await readFile(new URL("../src/routes/auth.routes.js", import.meta.url), "utf8");
   assert.match(authRoute, /pg_advisory_xact_lock\(15005001\)::text/);
