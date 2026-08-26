@@ -1,4 +1,4 @@
-import { Eye, EyeOff, FileBadge2, FileText, Filter, Printer, QrCode, ReceiptText, RefreshCw, Search, Settings, Trash2 } from "lucide-react";
+import { Eye, EyeOff, FileBadge2, FilePlus2, FileText, Filter, Printer, QrCode, ReceiptText, RefreshCw, Search, Settings, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
@@ -16,7 +16,7 @@ function discountLabel(order) {
   return money(order.discountValue);
 }
 
-export default function InvoicesPage() {
+export default function InvoicesPage({ navigate }) {
   const { orders, deleteOrder, updateOrderStatus, paymentSettings, updatePaymentSettings, saveEInvoiceDraft } = useApp();
   const { user, can } = useAuth();
   const canDelete = can(PERMISSIONS.ORDERS_DELETE);
@@ -59,7 +59,7 @@ export default function InvoicesPage() {
   const refreshedQrUrl = vietQrUrl ? `${vietQrUrl}&refresh=${qrRevision}` : "";
 
   const removeInvoice = async () => {
-    if (!selected || !window.confirm(`Xóa vĩnh viễn hóa đơn ${selected.id}?\n\nNếu hóa đơn chưa hủy, số lượng hàng sẽ được hoàn lại kho.`)) return;
+    if (!selected || !window.confirm(`Xóa hóa đơn ${selected.id}?\n\nNếu hóa đơn chưa hủy, số lượng hàng sẽ được hoàn lại kho. Có thể hoàn tác trong Nhật ký hoạt động.`)) return;
     setDeleting(true);
     setError("");
     try {
@@ -72,7 +72,7 @@ export default function InvoicesPage() {
   };
 
   return <div className="space-y-5">
-    <div className="print-hidden flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><div><h2 className="text-2xl font-extrabold">Đơn hàng & hóa đơn</h2><p className="mt-1 text-sm text-slate-500">Theo dõi trạng thái, xem chi tiết, in hóa đơn và thanh toán VietQR</p></div>{canManagePayment && <button onClick={() => setShowSettings(true)} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-bold text-blue-700"><Settings size={17} /> {paymentSettings.configured ? "Sửa VietQR" : "Cấu hình VietQR"}</button>}</div>
+    <div className="print-hidden flex items-center gap-2"><button onClick={() => navigate("pos")} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-extrabold text-white"><FilePlus2 size={16} /> Tạo hóa đơn</button>{canManagePayment && <button onClick={() => setShowSettings(true)} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-xs font-bold text-blue-700"><Settings size={16} /> VietQR</button>}</div>
     {error && <div role="alert" className="print-hidden rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error}</div>}
 
     <div className="grid gap-5 xl:grid-cols-[340px_1fr]">

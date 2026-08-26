@@ -3,13 +3,12 @@ import { useEffect, useMemo, useState } from "react";
 import RevenueChart from "../components/RevenueChart";
 import StatCard from "../components/StatCard";
 import { useAuth } from "../auth/AuthContext";
-import { PERMISSIONS } from "../auth/permissions";
 import { useApp } from "../store/AppContext";
 import { money, shortDate } from "../utils/format";
 
 export default function DashboardPage({ navigate }) {
   const { totals, orders, products } = useApp();
-  const { user, can } = useAuth();
+  const { user } = useAuth();
   const [stockPage, setStockPage] = useState(1);
   const stockPageSize = 5;
   const lowProducts = useMemo(() => products
@@ -22,11 +21,8 @@ export default function DashboardPage({ navigate }) {
     if (stockPage > stockTotalPages) setStockPage(stockTotalPages);
   }, [stockPage, stockTotalPages]);
   return (
-    <div className="space-y-6">
-      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div><p className="text-sm font-semibold text-blue-600">Xin chào, {user.fullName}</p><h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-950">Cửa hàng đang vận hành ổn định</h2><p className="mt-2 text-sm text-slate-500">Theo dõi doanh thu, đơn hàng và tồn kho trong một màn hình.</p></div>
-        {can(PERMISSIONS.POS_USE) && <button onClick={() => navigate("pos")} className="rounded-xl bg-amber-500 px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-amber-500/20 transition hover:-translate-y-0.5 hover:bg-amber-600">+ Tạo đơn bán hàng</button>}
-      </section>
+    <div className="space-y-5">
+      <p className="truncate text-base font-extrabold text-blue-700">Xin chào, {user.fullName}</p>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Tổng doanh thu" value={money(totals.revenue)} caption="Từ các đơn chưa bị hủy" icon={CircleDollarSign} />

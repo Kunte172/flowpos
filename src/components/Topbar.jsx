@@ -14,9 +14,9 @@ export default function Topbar({ active, onMenu, navigate }) {
     await logout();
   };
   return (
-    <header className="sticky top-0 z-30 flex h-18 items-center border-b border-slate-200 bg-white/90 px-4 backdrop-blur-xl sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center border-b border-slate-200 bg-white/90 px-3 backdrop-blur-xl sm:px-5">
       <button aria-label="Mở menu" className="mr-3 rounded-xl border border-slate-200 p-2 lg:hidden" onClick={onMenu}><Menu size={20} /></button>
-      <div><p className="text-[11px] font-semibold text-slate-400 sm:hidden">FlowPOS</p><h1 className="text-lg font-extrabold text-slate-950 sm:text-xl">{title}</h1></div>
+      <div className="min-w-0"><p className="text-[10px] font-semibold leading-none text-slate-400 sm:hidden">FlowPOS</p><h1 className="max-w-[45vw] truncate whitespace-nowrap text-base font-extrabold leading-6 text-slate-950 sm:max-w-none sm:text-xl">{title}</h1></div>
       <div className="ml-auto flex items-center gap-2">
         <label className="relative hidden md:block">
           <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />

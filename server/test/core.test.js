@@ -84,12 +84,13 @@ test("API hóa đơn không làm lộ requestKey nội bộ", () => {
 });
 
 test("migration nâng cấp tính năng là mới nhất và tương thích dữ liệu cũ", async () => {
-  assert.equal(LATEST_MIGRATION, "20260820000000_product_sale_status");
+  assert.equal(LATEST_MIGRATION, "20260826000000_v2_soft_delete_orders");
   const schema = await readFile(new URL("../prisma/schema.prisma", import.meta.url), "utf8");
   const hardeningMigration = await readFile(new URL("../prisma/migrations/20260815040000_cloud_hardening/migration.sql", import.meta.url), "utf8");
   const operationsMigration = await readFile(new URL("../prisma/migrations/20260815050000_operations_upgrade/migration.sql", import.meta.url), "utf8");
   const featureMigration = await readFile(new URL("../prisma/migrations/20260818000000_feature_upgrade/migration.sql", import.meta.url), "utf8");
   const saleStatusMigration = await readFile(new URL("../prisma/migrations/20260820000000_product_sale_status/migration.sql", import.meta.url), "utf8");
+  const v2Migration = await readFile(new URL("../prisma/migrations/20260826000000_v2_soft_delete_orders/migration.sql", import.meta.url), "utf8");
   assert.doesNotMatch(schema, /model Branch|branchId/);
   assert.match(schema, /model StockReceipt/);
   assert.match(schema, /model AuditLog/);
@@ -100,6 +101,7 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   assert.match(featureMigration, /ADD COLUMN "isActive" BOOLEAN NOT NULL DEFAULT true/);
   assert.match(featureMigration, /ADD COLUMN "eInvoiceStatus" TEXT NOT NULL DEFAULT 'NONE'/);
   assert.match(saleStatusMigration, /ADD COLUMN "isForSale" BOOLEAN NOT NULL DEFAULT true/);
+  assert.match(v2Migration, /ADD COLUMN "isDeleted" BOOLEAN NOT NULL DEFAULT false/);
 });
 
 test("sản phẩm ngừng kinh doanh bị chặn ở POS và giao diện không lộ giá nhập", async () => {
@@ -114,15 +116,38 @@ test("sản phẩm ngừng kinh doanh bị chặn ở POS và giao diện không
   assert.match(posPage, /Xem thêm/);
 });
 
-test("menu mobile khóa cuộn nền và PWA có đủ cấu hình cài đặt", async () => {
+test("menu mobile khóa cuộn nền, ẩn nút cài đặt và PWA vẫn hoạt động", async () => {
   const sidebar = await readFile(new URL("../../src/components/Sidebar.jsx", import.meta.url), "utf8");
   const manifest = JSON.parse(await readFile(new URL("../../public/manifest.webmanifest", import.meta.url), "utf8"));
   const serviceWorker = await readFile(new URL("../../public/sw.js", import.meta.url), "utf8");
   assert.match(sidebar, /document\.body\.style\.overflow = "hidden"/);
+  assert.doesNotMatch(sidebar, /PwaInstallButton/);
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.icons.some((icon) => icon.sizes === "512x512"), true);
   assert.match(serviceWorker, /url\.pathname\.startsWith\("\/api\/"\)/);
   assert.match(serviceWorker, /notificationclick/);
+});
+
+test("v2 tinh giản giao diện và thông báo đã đọc tự biến mất", async () => {
+  const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
+  const dashboard = await readFile(new URL("../../src/pages/DashboardPage.jsx", import.meta.url), "utf8");
+  const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
+  const notifications = await readFile(new URL("../../src/components/NotificationCenter.jsx", import.meta.url), "utf8");
+  assert.doesNotMatch(posPage, /categories\.map/);
+  assert.doesNotMatch(dashboard, /Cửa hàng đang vận hành ổn định/);
+  assert.doesNotMatch(inventory, /<h2[^>]*>Kho & vật tư/);
+  assert.match(notifications, /visibleNotifications/);
+  assert.match(notifications, /dismissAll/);
+});
+
+test("xóa hóa đơn là xóa mềm và có thể hoàn tác từ nhật ký", async () => {
+  const orderRoutes = await readFile(new URL("../src/routes/orders.routes.js", import.meta.url), "utf8");
+  const auditRoutes = await readFile(new URL("../src/routes/audit-logs.routes.js", import.meta.url), "utf8");
+  assert.match(orderRoutes, /data: \{ isDeleted: true \}/);
+  assert.doesNotMatch(orderRoutes, /tx\.order\.delete/);
+  assert.match(auditRoutes, /ORDER_DELETE: \{ entityType: "Order", restoreAction: "ORDER_RESTORE" \}/);
+  assert.match(auditRoutes, /data: \{ isDeleted: false \}/);
+  assert.match(auditRoutes, /Không đủ tồn kho để khôi phục hóa đơn/);
 });
 
 test("bán hàng thành công được lưu ở chuông và gửi thông báo thiết bị khi đã cho phép", async () => {

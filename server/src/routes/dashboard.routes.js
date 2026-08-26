@@ -11,12 +11,12 @@ const router = Router();
 router.get("/", authenticate, authorizePermission(PERMISSIONS.DASHBOARD_VIEW), asyncHandler(async (req, res) => {
   const storeId = req.auth.user.storeId;
   const [revenue, orderCount, customerCount, products, recentOrders, revenueOrders] = await Promise.all([
-    prisma.order.aggregate({ where: { storeId, status: { not: "Đã hủy" } }, _sum: { total: true } }),
-    prisma.order.count({ where: { storeId } }),
+    prisma.order.aggregate({ where: { storeId, isDeleted: false, status: { not: "Đã hủy" } }, _sum: { total: true } }),
+    prisma.order.count({ where: { storeId, isDeleted: false } }),
     prisma.customer.count({ where: { storeId, isActive: true } }),
     prisma.product.findMany({ where: { storeId, isActive: true }, orderBy: { stock: "asc" } }),
-    prisma.order.findMany({ where: { storeId }, include: { items: true }, orderBy: { createdAt: "desc" }, take: 5 }),
-    prisma.order.findMany({ where: { storeId, status: { not: "Đã hủy" }, createdAt: { gte: new Date(new Date().getFullYear(), 0, 1) } }, select: { total: true, createdAt: true } }),
+    prisma.order.findMany({ where: { storeId, isDeleted: false }, include: { items: true }, orderBy: { createdAt: "desc" }, take: 5 }),
+    prisma.order.findMany({ where: { storeId, isDeleted: false, status: { not: "Đã hủy" }, createdAt: { gte: new Date(new Date().getFullYear(), 0, 1) } }, select: { total: true, createdAt: true } }),
   ]);
 
   const revenueData = Array(12).fill(0);

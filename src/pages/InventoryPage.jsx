@@ -77,14 +77,11 @@ export default function InventoryPage() {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div><h2 className="text-2xl font-extrabold">Kho & vật tư</h2><p className="mt-1 text-sm text-slate-500">Quản lý giá nhập, giá bán và số lượng tồn</p></div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => setOnlyLow(!onlyLow)} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold ${onlyLow ? "bg-rose-600 text-white" : "border border-slate-200 bg-white text-slate-600"}`}><AlertTriangle size={17} /> Chỉ xem sắp hết</button>
-          {canUpdateStock && <button onClick={() => setShowReceipt(true)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"><PackagePlus size={18} /> Nhập kho</button>}
-          {canManageProducts && <button onClick={() => { setEditingProduct(null); setShowForm(true); }} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700"><PackagePlus size={18} /> Thêm sản phẩm</button>}
-        </div>
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-2 sm:flex">
+        <button onClick={() => setOnlyLow(!onlyLow)} title="Chỉ xem sắp hết" className={`inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-2.5 text-xs font-bold sm:px-3 ${onlyLow ? "bg-rose-600 text-white" : "border border-slate-200 bg-white text-slate-600"}`}><AlertTriangle size={16} /> Sắp hết</button>
+        {canUpdateStock && <button onClick={() => setShowReceipt(true)} className="inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-2 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 sm:px-3"><PackagePlus size={16} /> Nhập kho</button>}
+        {canManageProducts && <button onClick={() => { setEditingProduct(null); setShowForm(true); }} className="inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-2 py-2.5 text-xs font-bold text-white hover:bg-blue-700 sm:px-3"><PackagePlus size={16} /> Thêm hàng</button>}
       </div>
 
       {(message || error) && <div role="status" className={`rounded-xl px-4 py-3 text-sm font-semibold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{error || message}</div>}
@@ -92,7 +89,7 @@ export default function InventoryPage() {
       <ProductExcelTools products={products} canManage={canManageProducts} onImport={importProducts} />
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between"><label className="relative block w-full max-w-md"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(e) => setQuery(e.target.value)} className="h-11 w-full rounded-xl border border-slate-200 pl-10 pr-3 text-sm" placeholder="Tìm theo tên, SKU hoặc nhóm..." /></label><label className="text-sm font-semibold text-slate-500">Mỗi trang <select value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="ml-2 h-10 rounded-lg border border-slate-200 bg-white px-2 text-slate-700"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></label></div>
+        <div className="flex items-center gap-2 border-b border-slate-100 p-3"><label aria-label="Tìm vật tư" className="relative block min-w-0 flex-1"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input aria-label="Tìm vật tư" value={query} onChange={(e) => setQuery(e.target.value)} className="h-10 w-full rounded-xl border border-slate-200 pl-10 pr-3 text-sm" /></label><select aria-label="Số sản phẩm mỗi trang" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-slate-600"><option value="20">20/trang</option><option value="50">50/trang</option><option value="100">100/trang</option></select></div>
         <div className="space-y-3 p-3 md:hidden">
           {pagedProducts.map((product) => {
             const low = product.stock <= product.minStock;

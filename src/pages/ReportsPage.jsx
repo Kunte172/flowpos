@@ -16,9 +16,8 @@ export default function ReportsPage() {
   const average = orders.length ? totals.revenue / orders.length : 0;
   const [tab, setTab] = useState("overview");
 
-  return <div className="space-y-6">
-    <div><h2 className="text-2xl font-extrabold">Báo cáo kinh doanh</h2><p className="mt-1 text-sm text-slate-500">Tổng hợp dữ liệu trực tiếp từ đơn hàng và kho</p></div>
-    <div className="inline-flex rounded-xl bg-slate-200/70 p-1"><button onClick={() => setTab("overview")} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold ${tab === "overview" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}><LayoutDashboard size={17} /> Tổng quan</button><button onClick={() => setTab("custom")} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold ${tab === "custom" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}><FileSpreadsheet size={17} /> Tạo báo cáo</button></div>
+  return <div className="space-y-5">
+    <div className="grid grid-cols-2 rounded-xl bg-slate-200/70 p-1 sm:inline-grid"><button onClick={() => setTab("overview")} className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold sm:text-sm ${tab === "overview" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}><LayoutDashboard size={16} /> Tổng quan</button><button onClick={() => setTab("custom")} className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold sm:text-sm ${tab === "custom" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}><FileSpreadsheet size={16} /> Tạo báo cáo</button></div>
     {tab === "custom" ? <CustomReportBuilder /> : <>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <StatCard title="Doanh thu" value={money(totals.revenue)} caption="Không tính đơn đã hủy" icon={CircleDollarSign} />

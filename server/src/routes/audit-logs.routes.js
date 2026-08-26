@@ -17,23 +17,27 @@ const querySchema = z.object({
 const UNDO_ACTIONS = Object.freeze({
   PRODUCT_DELETE: { entityType: "Product", restoreAction: "PRODUCT_RESTORE" },
   CUSTOMER_DELETE: { entityType: "Customer", restoreAction: "CUSTOMER_RESTORE" },
+  ORDER_DELETE: { entityType: "Order", restoreAction: "ORDER_RESTORE" },
 });
 
 async function withUndoState(logs, storeId) {
   const productIds = logs.filter((log) => log.action === "PRODUCT_DELETE" && log.entityId).map((log) => log.entityId);
   const customerIds = logs.filter((log) => log.action === "CUSTOMER_DELETE" && log.entityId).map((log) => log.entityId);
-  const entityIds = [...new Set([...productIds, ...customerIds])];
-  const [products, customers, latestActions] = await Promise.all([
+  const orderCodes = logs.filter((log) => log.action === "ORDER_DELETE" && log.entityId).map((log) => log.entityId);
+  const entityIds = [...new Set([...productIds, ...customerIds, ...orderCodes])];
+  const [products, customers, orders, latestActions] = await Promise.all([
     productIds.length ? prisma.product.findMany({ where: { storeId, id: { in: productIds } }, select: { id: true, isActive: true } }) : [],
     customerIds.length ? prisma.customer.findMany({ where: { storeId, id: { in: customerIds } }, select: { id: true, isActive: true } }) : [],
+    orderCodes.length ? prisma.order.findMany({ where: { storeId, code: { in: orderCodes } }, select: { code: true, isDeleted: true } }) : [],
     entityIds.length ? prisma.auditLog.findMany({
-      where: { storeId, entityId: { in: entityIds }, action: { in: ["PRODUCT_DELETE", "PRODUCT_RESTORE", "CUSTOMER_DELETE", "CUSTOMER_RESTORE"] } },
+      where: { storeId, entityId: { in: entityIds }, action: { in: ["PRODUCT_DELETE", "PRODUCT_RESTORE", "CUSTOMER_DELETE", "CUSTOMER_RESTORE", "ORDER_DELETE", "ORDER_RESTORE"] } },
       orderBy: { createdAt: "desc" },
       select: { id: true, action: true, entityType: true, entityId: true },
     }) : [],
   ]);
   const productState = new Map(products.map((item) => [item.id, item.isActive]));
   const customerState = new Map(customers.map((item) => [item.id, item.isActive]));
+  const orderState = new Map(orders.map((item) => [item.code, !item.isDeleted]));
   const latestByEntity = new Map();
   for (const action of latestActions) {
     const key = `${action.entityType}:${action.entityId}`;
@@ -43,7 +47,7 @@ async function withUndoState(logs, storeId) {
     if (!UNDO_ACTIONS[log.action] || !log.entityId) return { ...log, undoStatus: "UNSUPPORTED" };
     const latest = latestByEntity.get(`${log.entityType}:${log.entityId}`);
     if (latest?.id !== log.id) return { ...log, undoStatus: latest?.action?.endsWith("_RESTORE") ? "RESTORED" : "SUPERSEDED" };
-    const state = log.action === "PRODUCT_DELETE" ? productState.get(log.entityId) : customerState.get(log.entityId);
+    const state = log.action === "PRODUCT_DELETE" ? productState.get(log.entityId) : log.action === "CUSTOMER_DELETE" ? customerState.get(log.entityId) : orderState.get(log.entityId);
     return { ...log, undoStatus: state === false ? "AVAILABLE" : state === true ? "RESTORED" : "UNAVAILABLE" };
   });
 }
@@ -81,6 +85,23 @@ router.post("/:id/undo", authenticate, authorizePermission(PERMISSIONS.AUDIT_UND
       if (!update.count) throw new HttpError(409, "Sản phẩm này đã được hoàn tác trước đó.");
       await writeAudit(tx, { user: req.auth.user, action: undo.restoreAction, entityType: "Product", entityId: current.id, details: { name: current.name, sku: current.sku, sourceAuditLogId: log.id } });
       return { entityType: "Product", id: current.id, name: current.name };
+    }
+
+    if (log.action === "ORDER_DELETE") {
+      const current = await tx.order.findFirst({ where: { code: log.entityId, storeId, isDeleted: true }, include: { items: true } });
+      if (!current) throw new HttpError(409, "Hóa đơn đã được hoàn tác hoặc không còn tồn tại.");
+      if (current.status !== "Đã hủy") {
+        for (const item of current.items) {
+          const updated = await tx.product.updateMany({ where: { id: item.productId, storeId, isActive: true, stock: { gte: item.quantity } }, data: { stock: { decrement: item.quantity } } });
+          if (updated.count !== 1) throw new HttpError(409, `Không đủ tồn kho để khôi phục hóa đơn ${current.code}.`);
+        }
+        if (current.customerId) {
+          await tx.customer.updateMany({ where: { id: current.customerId, storeId }, data: { totalSpent: { increment: current.total }, orderCount: { increment: 1 } } });
+        }
+      }
+      await tx.order.update({ where: { id: current.id }, data: { isDeleted: false } });
+      await writeAudit(tx, { user: req.auth.user, action: undo.restoreAction, entityType: "Order", entityId: current.code, details: { customer: current.customerName, total: current.total, sourceAuditLogId: log.id } });
+      return { entityType: "Order", id: current.code, name: current.code };
     }
 
     const current = await tx.customer.findFirst({ where: { id: log.entityId, storeId } });

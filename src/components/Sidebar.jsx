@@ -6,7 +6,6 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
 import { useEffect } from "react";
-import PwaInstallButton from "./PwaInstallButton";
 
 export const navItems = [
   { id: "dashboard", label: "Tổng quan", icon: LayoutDashboard, permission: PERMISSIONS.DASHBOARD_VIEW },
@@ -45,7 +44,7 @@ export default function Sidebar({ active, onChange, open, onClose, lowStock }) {
         <div className="flex items-center justify-between px-2 py-2">
           <div className="flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/20"><Zap size={20} fill="currentColor" /></span>
-            <div><div className="flex items-center gap-2"><strong className="text-lg text-slate-950">FlowPOS</strong><span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-extrabold text-emerald-700">v1.7.5</span></div><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Mobile inventory</p></div>
+            <div className="min-w-0"><div className="flex items-center gap-2"><strong className="text-lg text-slate-950">FlowPOS</strong><span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-extrabold text-emerald-700">v2.0</span></div><p className="truncate whitespace-nowrap text-[10px] font-bold uppercase tracking-widest text-slate-400">Compact operations</p></div>
           </div>
           <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" onClick={onClose}><X size={20} /></button>
         </div>
@@ -64,7 +63,7 @@ export default function Sidebar({ active, onChange, open, onClose, lowStock }) {
               <button
                 key={item.id}
                 onClick={() => { onChange(item.id); onClose(); }}
-                className={`relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${selected ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950"}`}
+                className={`relative flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-semibold transition ${selected ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950"}`}
               >
                 {selected && <motion.span layoutId="active-nav" className="absolute inset-y-2 left-0 w-1 rounded-full bg-blue-600" />}
                 <Icon size={19} /> {item.label}
@@ -74,7 +73,6 @@ export default function Sidebar({ active, onChange, open, onClose, lowStock }) {
           })}
         </nav>
 
-        <PwaInstallButton />
         <div className="rounded-2xl bg-slate-950 p-3 text-white">
           <p className="truncate text-sm font-bold">{user.fullName}</p>
           <p className="truncate text-xs text-slate-400">{roles[user.role] || user.role}</p>

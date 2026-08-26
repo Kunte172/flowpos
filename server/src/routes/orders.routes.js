@@ -55,7 +55,7 @@ router.use(authenticate);
 
 router.get("/", authorizePermission(PERMISSIONS.ORDERS_VIEW), asyncHandler(async (req, res) => {
   const orders = await prisma.order.findMany({
-    where: { storeId: req.auth.user.storeId },
+    where: { storeId: req.auth.user.storeId, isDeleted: false },
     include: { items: true },
     orderBy: { createdAt: "desc" },
     take: 500,
@@ -160,7 +160,7 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
 router.patch("/:code/status", authorizePermission(PERMISSIONS.ORDERS_UPDATE), asyncHandler(async (req, res) => {
   const { status } = z.object({ status: z.enum(statuses) }).parse(req.body);
   const current = await prisma.order.findFirst({
-    where: { code: req.params.code, storeId: req.auth.user.storeId },
+    where: { code: req.params.code, storeId: req.auth.user.storeId, isDeleted: false },
     include: { items: true },
   });
   if (!current) throw new HttpError(404, "Không tìm thấy đơn hàng.");
@@ -202,7 +202,7 @@ router.patch("/:code/status", authorizePermission(PERMISSIONS.ORDERS_UPDATE), as
 
 router.patch("/:code/e-invoice-draft", authorizePermission(PERMISSIONS.E_INVOICE_MANAGE), asyncHandler(async (req, res) => {
   const input = eInvoiceDraftSchema.parse(req.body);
-  const current = await prisma.order.findFirst({ where: { code: req.params.code, storeId: req.auth.user.storeId }, include: { items: true } });
+  const current = await prisma.order.findFirst({ where: { code: req.params.code, storeId: req.auth.user.storeId, isDeleted: false }, include: { items: true } });
   if (!current) throw new HttpError(404, "Không tìm thấy hóa đơn.");
   if (current.status === "Đã hủy") throw new HttpError(409, "Không thể tạo dữ liệu hóa đơn điện tử cho đơn đã hủy.");
   const order = await prisma.order.update({
@@ -222,7 +222,7 @@ router.patch("/:code/e-invoice-draft", authorizePermission(PERMISSIONS.E_INVOICE
 
 router.get("/:code/e-invoice-payload", authorizePermission(PERMISSIONS.E_INVOICE_MANAGE), asyncHandler(async (req, res) => {
   const order = await prisma.order.findFirst({
-    where: { code: req.params.code, storeId: req.auth.user.storeId },
+    where: { code: req.params.code, storeId: req.auth.user.storeId, isDeleted: false },
     include: { items: true, store: { select: { name: true } } },
   });
   if (!order) throw new HttpError(404, "Không tìm thấy hóa đơn.");
@@ -245,7 +245,7 @@ router.get("/:code/e-invoice-payload", authorizePermission(PERMISSIONS.E_INVOICE
 
 router.delete("/:code", authorizePermission(PERMISSIONS.ORDERS_DELETE), asyncHandler(async (req, res) => {
   const current = await prisma.order.findFirst({
-    where: { code: req.params.code, storeId: req.auth.user.storeId },
+    where: { code: req.params.code, storeId: req.auth.user.storeId, isDeleted: false },
     include: { items: true },
   });
   if (!current) throw new HttpError(404, "Không tìm thấy hóa đơn.");
@@ -273,8 +273,8 @@ router.delete("/:code", authorizePermission(PERMISSIONS.ORDERS_DELETE), asyncHan
       }
     }
 
-    await tx.order.delete({ where: { id: current.id } });
-    await writeAudit(tx, { user: req.auth.user, action: "ORDER_DELETE", entityType: "Order", entityId: current.code, details: { total: current.total, status: current.status } });
+    await tx.order.update({ where: { id: current.id }, data: { isDeleted: true } });
+    await writeAudit(tx, { user: req.auth.user, action: "ORDER_DELETE", entityType: "Order", entityId: current.code, details: { customer: current.customerName, total: current.total, status: current.status } });
   }, { isolationLevel: "Serializable" });
 
   res.status(204).send();

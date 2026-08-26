@@ -147,6 +147,7 @@ model Order {
   channel      String
   payment      String
   status       String
+  isDeleted    Boolean     @default(false)
   requestKey   String?
   eInvoiceStatus String @default("NONE")
   eInvoiceBuyerName String?
@@ -164,6 +165,7 @@ model Order {
 
   @@index([storeId, createdAt])
   @@index([storeId, status])
+  @@index([storeId, isDeleted, createdAt])
   @@index([storeId, eInvoiceStatus])
   @@unique([storeId, code])
   @@unique([storeId, requestKey])

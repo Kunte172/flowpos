@@ -89,6 +89,7 @@ router.get("/profit", authenticate, authorizePermission(PERMISSIONS.PROFIT_VIEW)
   const orders = await prisma.order.findMany({
     where: {
       storeId: req.auth.user.storeId,
+      isDeleted: false,
       status: { not: "Đã hủy" },
       createdAt: { gte: start },
     },
@@ -117,6 +118,7 @@ router.get("/custom", authenticate, authorizePermission(PERMISSIONS.REPORTS_VIEW
   const orders = await prisma.order.findMany({
     where: {
       storeId: req.auth.user.storeId,
+      isDeleted: false,
       createdAt: { gte: start, lt: end },
       ...statusFilter,
       ...(input.payment !== "ALL" ? { payment: input.payment } : {}),

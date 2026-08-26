@@ -17,15 +17,14 @@ function createRequestKey() {
   return `sale-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 }
 
-const ProductGrid = memo(function ProductGrid({ products, query, category, addToCart }) {
+const ProductGrid = memo(function ProductGrid({ products, query, addToCart }) {
   const deferredQuery = useDeferredValue(query);
   const [visibleCount, setVisibleCount] = useState(40);
   const filtered = useMemo(() => products.filter((product) =>
     product.isForSale !== false
-    && (category === "Tất cả" || product.category === category)
-    && `${product.name} ${product.sku}`.toLocaleLowerCase("vi").includes(deferredQuery.toLocaleLowerCase("vi"))), [category, deferredQuery, products]);
+    && `${product.name} ${product.sku}`.toLocaleLowerCase("vi").includes(deferredQuery.toLocaleLowerCase("vi"))), [deferredQuery, products]);
 
-  useEffect(() => { setVisibleCount(40); }, [category, deferredQuery]);
+  useEffect(() => { setVisibleCount(40); }, [deferredQuery]);
   const visibleProducts = filtered.slice(0, visibleCount);
 
   return <>
@@ -45,7 +44,6 @@ export default function PosPage() {
   const { user } = useAuth();
   const { products, customers, paymentSettings, cart, addToCart, changeQuantity, checkout } = useApp();
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("Tất cả");
   const [showCheckout, setShowCheckout] = useState(false);
   const [showMobileCart, setShowMobileCart] = useState(false);
   const [customerQuery, setCustomerQuery] = useState("");
@@ -60,7 +58,6 @@ export default function PosPage() {
   const [paymentMethod, setPaymentMethod] = useState("QR ngân hàng");
   const [qrRevision, setQrRevision] = useState(0);
   const checkoutRequestKey = useRef(createRequestKey());
-  const categories = useMemo(() => ["Tất cả", ...new Set(products.filter((product) => product.isForSale !== false).map((product) => product.category))], [products]);
   const deferredCustomerQuery = useDeferredValue(customerQuery);
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const numericDiscount = Math.max(0, Number(discountValue) || 0);
@@ -127,8 +124,7 @@ export default function PosPage() {
     <div className="grid min-w-0 min-h-[calc(100vh-8rem)] gap-6 pb-24 xl:grid-cols-[minmax(0,1fr)_390px] xl:pb-0">
       <section className="min-w-0">
         <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} /><input value={query} onChange={(e) => setQuery(e.target.value)} className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-4 text-sm shadow-sm focus:border-blue-400" placeholder="Tìm tên sản phẩm..." /></div>
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-2">{categories.map((item) => <button onClick={() => setCategory(item)} key={item} className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${category === item ? "bg-blue-600 text-white" : "border border-slate-200 bg-white text-slate-600 hover:border-blue-300"}`}>{item}</button>)}</div>
-        <ProductGrid products={products} query={query} category={category} addToCart={addToCart} />
+        <ProductGrid products={products} query={query} addToCart={addToCart} />
       </section>
 
       <aside className="hidden h-fit rounded-2xl border border-slate-200 bg-white shadow-sm xl:sticky xl:top-24 xl:block">

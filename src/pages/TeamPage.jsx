@@ -1,4 +1,4 @@
-import { KeyRound, Loader2, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { KeyRound, Loader2, UserPlus, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -21,6 +21,7 @@ export default function TeamPage() {
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const assignableRoles = currentUser.role === "OWNER" ? STAFF_ROLES : STAFF_ROLES.filter((role) => role !== "ADMIN");
@@ -52,6 +53,7 @@ export default function TeamPage() {
       });
       setUsers((current) => [...current, data.user]);
       setForm(emptyForm);
+      setShowCreate(false);
       setMessage(`Đã tạo tài khoản cho ${data.user.fullName}.`);
     } catch (requestError) {
       setError(requestError.message);
@@ -93,34 +95,9 @@ export default function TeamPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><ShieldCheck size={22} /></span>
-          <div>
-            <h2 className="text-xl font-extrabold text-slate-950">Nhân viên & phân quyền</h2>
-            <p className="mt-1 text-sm text-slate-500">Chủ cửa hàng quản lý mọi tài khoản; Quản trị viên chỉ quản lý các vai trò thấp hơn.</p>
-          </div>
-        </div>
-
-        {(message || error) && (
-          <div role="status" className={`mt-4 rounded-xl px-4 py-3 text-sm font-semibold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>
-            {error || message}
-          </div>
-        )}
-
-        <form onSubmit={createUser} className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <input required minLength={2} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" placeholder="Họ và tên" />
-          <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" placeholder="Email đăng nhập" />
-          <input required type="password" minLength={8} maxLength={72} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" placeholder="Mật khẩu tạm thời" />
-          <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm">
-            {assignableRoles.map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
-          </select>
-          <button disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-60">
-            {saving ? <Loader2 className="animate-spin" size={18} /> : <UserPlus size={18} />} Tạo tài khoản
-          </button>
-        </form>
-      </section>
+    <div className="space-y-4">
+      <div className="flex justify-end"><button type="button" onClick={() => { setError(""); setShowCreate(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-extrabold text-white"><UserPlus size={16} /> Tạo tài khoản</button></div>
+      {(message || error) && <div role="status" className={`rounded-xl px-4 py-3 text-sm font-semibold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{error || message}</div>}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-4">
@@ -166,6 +143,8 @@ export default function TeamPage() {
           </div>
         )}
       </section>
+
+      {showCreate && <div className="fixed inset-0 z-70 grid place-items-center bg-slate-950/50 p-3" role="dialog" aria-modal="true" aria-label="Tạo tài khoản nhân viên"><form onSubmit={createUser} className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl"><div className="flex items-center justify-between"><h2 className="text-lg font-extrabold text-slate-950">Tạo tài khoản</h2><button type="button" onClick={() => !saving && setShowCreate(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Đóng"><X size={20} /></button></div><div className="mt-4 grid gap-3"><input required minLength={2} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="h-11 rounded-xl border border-slate-200 px-3 text-sm" placeholder="Họ và tên" /><input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="h-11 rounded-xl border border-slate-200 px-3 text-sm" placeholder="Email đăng nhập" /><input required type="password" minLength={8} maxLength={72} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="h-11 rounded-xl border border-slate-200 px-3 text-sm" placeholder="Mật khẩu tạm thời" /><select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm">{assignableRoles.map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}</select></div>{error && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}<button disabled={saving} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-60">{saving ? <Loader2 className="animate-spin" size={18} /> : <UserPlus size={18} />} Tạo tài khoản</button></form></div>}
     </div>
   );
 }
