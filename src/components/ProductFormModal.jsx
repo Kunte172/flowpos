@@ -1,7 +1,6 @@
 import { Loader2, PackagePlus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { calculateProductPricing } from "../utils/pricing";
-import { findSupplier } from "../utils/inventorySuggestions";
 
 const EMPTY_PRODUCT = {
   sku: "",
@@ -45,14 +44,6 @@ export default function ProductFormModal({ product, suggestions, onClose, onSave
   }, [product]);
 
   const change = (field, value) => setForm((current) => ({ ...current, [field]: value }));
-  const changeSupplier = (value) => {
-    const matched = findSupplier(suggestions.suppliers, value);
-    setForm((current) => ({
-      ...current,
-      supplierName: value,
-      supplierPhone: matched?.phone || current.supplierPhone,
-    }));
-  };
   const calculated = calculateProductPricing(form);
   const usesListPrice = Number(form.listPrice) > 0;
 
@@ -87,8 +78,8 @@ export default function ProductFormModal({ product, suggestions, onClose, onSave
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-4" role="dialog" aria-modal="true" aria-label={product ? "Sửa sản phẩm" : "Thêm sản phẩm"}>
-      <form onSubmit={submit} className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-2 sm:p-4" role="dialog" aria-modal="true" aria-label={product ? "Sửa sản phẩm" : "Thêm sản phẩm"}>
+      <form onSubmit={submit} className="max-h-[calc(100dvh-1rem)] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:max-h-[92dvh] sm:p-6">
         <div className="flex items-start gap-3">
           <span className="grid size-11 place-items-center rounded-xl bg-blue-50 text-blue-700"><PackagePlus size={22} /></span>
           <div><h3 className="text-xl font-extrabold text-slate-950">{product ? "Sửa sản phẩm" : "Thêm sản phẩm"}</h3><p className="mt-1 text-sm text-slate-500">Điền các thông tin cần thiết để quản lý và cảnh báo tồn kho.</p></div>
@@ -102,8 +93,6 @@ export default function ProductFormModal({ product, suggestions, onClose, onSave
           <label className="text-sm font-semibold text-slate-700">Tên sản phẩm<input required minLength={2} maxLength={160} value={form.name} onChange={(e) => change("name", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" /></label>
           <label className="text-sm font-semibold text-slate-700">Nhóm sản phẩm<input list="product-category-suggestions" required minLength={2} maxLength={80} value={form.category} onChange={(e) => change("category", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" placeholder="Chọn hoặc nhập nhóm mới" /></label>
           <label className="text-sm font-semibold text-slate-700">Đơn vị<input list="product-unit-suggestions" required maxLength={30} value={form.unit} onChange={(e) => change("unit", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" placeholder="Chọn hoặc nhập đơn vị mới" /></label>
-          <label className="text-sm font-semibold text-slate-700">Nhà phân phối <span className="font-normal text-slate-400">(không bắt buộc)</span><input list="product-supplier-suggestions" maxLength={160} value={form.supplierName === "Chưa cập nhật" ? "" : form.supplierName} onChange={(e) => changeSupplier(e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" placeholder="Chọn, nhập mới hoặc để trống" /></label>
-          <label className="text-sm font-semibold text-slate-700">Điện thoại nhà phân phối<input maxLength={30} value={form.supplierPhone} onChange={(e) => change("supplierPhone", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" placeholder="Không bắt buộc" /></label>
           <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Giá niêm yết <span className="font-normal text-slate-400">(không bắt buộc)</span><input type="number" min="1" max="2000000000" step="1" value={form.listPrice} onChange={(e) => change("listPrice", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" placeholder="Để trống nếu nhập giá nhập/bán trực tiếp" /></label>
           <label className="text-sm font-semibold text-slate-700">Chiết khấu giá nhập (%)<input disabled={!usesListPrice} required={usesListPrice} type="number" min="0" max="100" step="0.01" value={form.purchaseDiscountPercent} onChange={(e) => change("purchaseDiscountPercent", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 disabled:bg-slate-100" /></label>
           <label className="text-sm font-semibold text-slate-700">Giá nhập<input required type="number" min="0" max="2000000000" step="1" readOnly={usesListPrice} value={usesListPrice ? calculated.purchasePrice : form.purchasePrice} onChange={(e) => change("purchasePrice", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 read-only:bg-emerald-50" /></label>
@@ -116,7 +105,6 @@ export default function ProductFormModal({ product, suggestions, onClose, onSave
 
         <datalist id="product-category-suggestions">{suggestions.categories.map((value) => <option key={value} value={value} />)}</datalist>
         <datalist id="product-unit-suggestions">{suggestions.units.map((value) => <option key={value} value={value} />)}</datalist>
-        <datalist id="product-supplier-suggestions">{suggestions.suppliers.map((supplier) => <option key={supplier.name} value={supplier.name}>{supplier.phone}</option>)}</datalist>
 
         <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-4">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600">Hủy</button>

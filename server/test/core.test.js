@@ -155,6 +155,22 @@ test("màn hình nhập kho mobile có tab riêng, cuộn độc lập và chia 
   assert.match(stockModal, /overscroll-contain/);
   assert.match(stockModal, /visibleCount/);
   assert.match(stockModal, /grid-cols-2/);
+  assert.match(stockModal, /Chỉnh giá/);
+  assert.match(stockModal, /expandedRows/);
+  assert.doesNotMatch(stockModal, />Nhà phân phối</);
+  assert.doesNotMatch(stockModal, />Điện thoại NPP</);
+});
+
+test("kho dùng card trên điện thoại và ẩn nhà phân phối khỏi luồng hằng ngày", async () => {
+  const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
+  const productForm = await readFile(new URL("../../src/components/ProductFormModal.jsx", import.meta.url), "utf8");
+  const productDetails = await readFile(new URL("../../src/components/ProductDetailsModal.jsx", import.meta.url), "utf8");
+  assert.match(inventory, /md:hidden/);
+  assert.match(inventory, /hidden overflow-x-auto md:block/);
+  assert.doesNotMatch(inventory, /Quản lý nhà phân phối/);
+  assert.doesNotMatch(productForm, />Nhà phân phối/);
+  assert.doesNotMatch(productForm, />Điện thoại nhà phân phối/);
+  assert.doesNotMatch(productDetails, /> Nhà phân phối/);
 });
 
 test("đăng ký OWNER đầu tiên được khóa trong transaction PostgreSQL", async () => {

@@ -216,7 +216,7 @@ export default function ProductExcelTools({ products, canManage, onImport }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><FileSpreadsheet size={20} /></span><div><h3 className="font-extrabold text-slate-900">Cập nhật kho bằng Excel</h3><p className="mt-1 text-sm text-slate-500">Tối đa 5.000 sản phẩm/file; đối chiếu bằng SKU. Nhà phân phối không bắt buộc.</p></div></div>
+        <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><FileSpreadsheet size={20} /></span><div><h3 className="font-extrabold text-slate-900">Cập nhật kho bằng Excel</h3><p className="mt-1 text-sm text-slate-500">Tối đa 5.000 sản phẩm/file; đối chiếu và cập nhật bằng SKU.</p></div></div>
         <div className="flex flex-wrap gap-2">
           <a href="/mau-nhap-san-pham.xlsx" download className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-slate-600 hover:border-blue-200 hover:text-blue-700"><Download size={17} /> File mẫu</a>
           <button type="button" onClick={() => exportProducts(products)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold text-slate-600 hover:border-blue-200 hover:text-blue-700"><FileDown size={17} /> Xuất Excel</button>
