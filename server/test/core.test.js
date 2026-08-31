@@ -13,6 +13,7 @@ const { publicOrder } = await import("../src/utils/order.js");
 const { LATEST_MIGRATION } = await import("../src/config/database.js");
 const { buildInventorySuggestions, findSupplier } = await import("../../src/utils/inventorySuggestions.js");
 const { vietnameseMoneyWords } = await import("../../src/utils/vietnameseNumber.js");
+const { calculateCheckoutTotals } = await import("../../src/utils/discounts.js");
 
 test("tính giá nhập và giá bán từ giá niêm yết", () => {
   assert.deepEqual(calculateProductPricing({
@@ -32,6 +33,21 @@ test("tính chiết khấu đơn theo phần trăm và số tiền", () => {
   assert.deepEqual(calculateDiscount(100_000, "PERCENT", 10), { discountAmount: 10_000, total: 90_000 });
   assert.deepEqual(calculateDiscount(100_000, "AMOUNT", 150_000), { discountAmount: 100_000, total: 0 });
   assert.throws(() => calculateDiscount(100_000, "PERCENT", 101));
+});
+
+test("tính đồng thời chiết khấu từng mặt hàng và toàn hóa đơn", () => {
+  const result = calculateCheckoutTotals([
+    { id: "a", name: "Ống", price: 100_000, quantity: 2 },
+    { id: "b", name: "Van", price: 50_000, quantity: 1 },
+  ], {
+    a: { discountType: "PERCENT", discountValue: 10 },
+    b: { discountType: "AMOUNT", discountValue: 5_000 },
+  }, "PERCENT", 10);
+  assert.equal(result.grossSubtotal, 250_000);
+  assert.equal(result.itemDiscountAmount, 25_000);
+  assert.equal(result.subtotal, 225_000);
+  assert.equal(result.orderDiscountAmount, 22_500);
+  assert.equal(result.total, 202_500);
 });
 
 test("gợi ý kho loại trùng và tìm đúng điện thoại nhà phân phối", () => {
@@ -86,7 +102,7 @@ test("API hóa đơn không làm lộ requestKey nội bộ", () => {
 });
 
 test("migration nâng cấp tính năng là mới nhất và tương thích dữ liệu cũ", async () => {
-  assert.equal(LATEST_MIGRATION, "20260831000000_a5_invoice_unit");
+  assert.equal(LATEST_MIGRATION, "20260901000000_item_discounts");
   const schema = await readFile(new URL("../prisma/schema.prisma", import.meta.url), "utf8");
   const hardeningMigration = await readFile(new URL("../prisma/migrations/20260815040000_cloud_hardening/migration.sql", import.meta.url), "utf8");
   const operationsMigration = await readFile(new URL("../prisma/migrations/20260815050000_operations_upgrade/migration.sql", import.meta.url), "utf8");
@@ -94,6 +110,7 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   const saleStatusMigration = await readFile(new URL("../prisma/migrations/20260820000000_product_sale_status/migration.sql", import.meta.url), "utf8");
   const v2Migration = await readFile(new URL("../prisma/migrations/20260826000000_v2_soft_delete_orders/migration.sql", import.meta.url), "utf8");
   const a5Migration = await readFile(new URL("../prisma/migrations/20260831000000_a5_invoice_unit/migration.sql", import.meta.url), "utf8");
+  const itemDiscountMigration = await readFile(new URL("../prisma/migrations/20260901000000_item_discounts/migration.sql", import.meta.url), "utf8");
   assert.doesNotMatch(schema, /model Branch|branchId/);
   assert.match(schema, /model StockReceipt/);
   assert.match(schema, /model AuditLog/);
@@ -108,6 +125,24 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   assert.match(schema, /unit\s+String\s+@default\(""\)/);
   assert.match(a5Migration, /ALTER TABLE "OrderItem" ADD COLUMN "unit"/);
   assert.match(a5Migration, /FROM "Product" AS product/);
+  assert.match(schema, /itemDiscountAmount\s+Int/);
+  assert.match(schema, /grossSubtotal\s+Int/);
+  assert.match(itemDiscountMigration, /ADD COLUMN "discountType" "DiscountType"/);
+  assert.match(itemDiscountMigration, /SET "grossSubtotal" = "subtotal"/);
+});
+
+test("POS có bước kiểm tra chiết khấu trước khi xác nhận thanh toán", async () => {
+  const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
+  const reviewModal = await readFile(new URL("../../src/components/CheckoutDiscountModal.jsx", import.meta.url), "utf8");
+  const orderRoutes = await readFile(new URL("../src/routes/orders.routes.js", import.meta.url), "utf8");
+  assert.match(posPage, /showDiscountReview/);
+  assert.match(posPage, /openDiscountReview/);
+  assert.match(posPage, /Chỉnh lại chiết khấu/);
+  assert.match(reviewModal, /Kiểm tra & chiết khấu/);
+  assert.match(reviewModal, /Chiết khấu toàn hóa đơn/);
+  assert.match(reviewModal, /Tiếp tục thanh toán/);
+  assert.match(orderRoutes, /itemDiscountAmount/);
+  assert.match(orderRoutes, /grossSubtotal/);
 });
 
 test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vùng in", async () => {

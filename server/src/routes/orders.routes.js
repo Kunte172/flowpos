@@ -25,6 +25,8 @@ const checkoutSchema = z.object({
   items: z.array(z.object({
     productId: z.string().min(1),
     quantity: z.coerce.number().int().min(1).max(100_000),
+    discountType: z.enum(["NONE", "PERCENT", "AMOUNT"]).optional().default("NONE"),
+    discountValue: z.coerce.number().int().min(0).max(2_000_000_000).optional().default(0),
   })).min(1).max(200),
 });
 const eInvoiceDraftSchema = z.object({
@@ -82,9 +84,20 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
     const lines = input.items.map((item) => {
       const product = productMap.get(item.productId);
       if (product.stock < item.quantity) throw new HttpError(409, `${product.name} chỉ còn ${product.stock} ${product.unit}.`);
-      return { product, quantity: item.quantity, subtotal: product.price * item.quantity };
+      const grossSubtotal = product.price * item.quantity;
+      const lineDiscount = calculateDiscount(grossSubtotal, item.discountType, item.discountValue);
+      return {
+        product,
+        quantity: item.quantity,
+        grossSubtotal,
+        discountType: item.discountType,
+        discountValue: item.discountType === "NONE" ? 0 : item.discountValue,
+        discountAmount: lineDiscount.discountAmount,
+        subtotal: lineDiscount.total,
+      };
     });
     const subtotal = lines.reduce((sum, line) => sum + line.subtotal, 0);
+    const itemDiscountAmount = lines.reduce((sum, line) => sum + line.discountAmount, 0);
     const { discountAmount, total } = calculateDiscount(subtotal, input.discountType, input.discountValue);
 
     for (const line of lines) {
@@ -125,6 +138,7 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
         discountType: input.discountType,
         discountValue: input.discountType === "NONE" ? 0 : input.discountValue,
         discountAmount,
+        itemDiscountAmount,
         total,
         channel: input.channel,
         payment: input.payment,
@@ -138,6 +152,10 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
             purchasePrice: line.product.purchasePrice,
             price: line.product.price,
             quantity: line.quantity,
+            grossSubtotal: line.grossSubtotal,
+            discountType: line.discountType,
+            discountValue: line.discountValue,
+            discountAmount: line.discountAmount,
             subtotal: line.subtotal,
           })),
         },

@@ -143,6 +143,7 @@ model Order {
   discountType DiscountType @default(NONE)
   discountValue Int        @default(0)
   discountAmount Int       @default(0)
+  itemDiscountAmount Int   @default(0)
   total        Int
   channel      String
   payment      String
@@ -183,6 +184,10 @@ model OrderItem {
   purchasePrice Int   @default(0)
   price       Int
   quantity    Int
+  grossSubtotal Int    @default(0)
+  discountType DiscountType @default(NONE)
+  discountValue Int    @default(0)
+  discountAmount Int   @default(0)
   subtotal    Int
 
   @@index([orderId])

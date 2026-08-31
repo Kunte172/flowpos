@@ -199,6 +199,7 @@ router.post("/import-local-storage", authenticate, authorizePermission(PERMISSIO
           purchasePrice: purchasePriceByProductId.get(productId) || 0,
           price: line.price,
           quantity: line.quantity,
+          grossSubtotal: line.price * line.quantity,
           subtotal: line.price * line.quantity,
         });
       }
