@@ -1,0 +1,85 @@
+import { Check, FileText, Printer, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import InvoiceDocument from "./InvoiceDocument";
+
+const formats = [
+  { id: "A4", title: "Hóa đơn A4", description: "Chữ và bảng lớn, phù hợp lưu hồ sơ hoặc hóa đơn nhiều mặt hàng." },
+  { id: "A5", title: "Hóa đơn A5", description: "Bố cục nhỏ gọn theo mẫu hóa đơn cửa hàng hiện tại." },
+];
+
+export default function InvoicePrintDialog({
+  open,
+  order,
+  storeName,
+  sellerName,
+  paymentSettings,
+  showInvoiceQr,
+  invoiceQrUrl,
+  onClose,
+}) {
+  const [paperSize, setPaperSize] = useState("A5");
+  const [printing, setPrinting] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const finish = () => {
+      setPrinting(false);
+      onClose();
+    };
+    window.addEventListener("afterprint", finish);
+    return () => window.removeEventListener("afterprint", finish);
+  }, [open, onClose]);
+
+  if (!open || !order) return null;
+
+  const printInvoice = () => {
+    if (printing) return;
+    setPrinting(true);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.print()));
+  };
+
+  const printPortal = createPortal(
+    <div id="flowpos-print-portal" className="invoice-print-portal" aria-hidden="true">
+      <InvoiceDocument
+        order={order}
+        storeName={storeName}
+        sellerName={sellerName}
+        paymentSettings={paymentSettings}
+        showInvoiceQr={showInvoiceQr}
+        invoiceQrUrl={invoiceQrUrl}
+        paperSize={paperSize}
+        printable
+      />
+    </div>,
+    document.body,
+  );
+
+  return <>
+    <div className="fixed inset-0 z-90 grid place-items-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-label="Chọn mẫu in hóa đơn">
+      <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl sm:p-6">
+        <header className="flex items-start gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><FileText size={21} /></span>
+          <div><h2 className="text-lg font-extrabold text-slate-950">Chọn mẫu in hóa đơn</h2><p className="mt-1 text-sm text-slate-500">FlowPOS sẽ căn đúng bố cục theo khổ giấy đã chọn.</p></div>
+          <button type="button" aria-label="Đóng" onClick={onClose} className="ml-auto rounded-xl p-2 text-slate-400 hover:bg-slate-100"><X size={20} /></button>
+        </header>
+
+        <div className="mt-5 grid grid-cols-2 gap-3" role="tablist" aria-label="Khổ giấy hóa đơn">
+          {formats.map((format) => <button key={format.id} type="button" role="tab" aria-selected={paperSize === format.id} onClick={() => setPaperSize(format.id)} className={`relative rounded-2xl border p-4 text-left transition ${paperSize === format.id ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 hover:bg-slate-50"}`}>
+            {paperSize === format.id && <span className="absolute right-3 top-3 grid size-5 place-items-center rounded-full bg-blue-600 text-white"><Check size={13} strokeWidth={3} /></span>}
+            <strong className="block pr-6 text-base text-slate-900">{format.title}</strong>
+            <span className="mt-2 block text-xs leading-5 text-slate-500">{format.description}</span>
+          </button>)}
+        </div>
+
+        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">Trong hộp thoại máy in, kiểm tra lại khổ {paperSize}, tỷ lệ 100% và bỏ chọn “Headers and footers” để không in URL/ngày ở mép giấy.</p>
+
+        <div className="mt-5 flex justify-end gap-3 border-t border-slate-100 pt-4">
+          <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600">Hủy</button>
+          <button type="button" disabled={printing} onClick={printInvoice} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-60"><Printer size={17} /> {printing ? "Đang mở bản in..." : "In hóa đơn"}</button>
+        </div>
+      </div>
+    </div>
+    {printPortal}
+  </>;
+}

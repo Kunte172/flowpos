@@ -28,6 +28,8 @@ button { cursor: pointer; }
   padding: 20px;
 }
 
+.invoice-print-portal { display: none; }
+
 .invoice-a5-page {
   width: min(148mm, 100%);
   min-height: 210mm;
@@ -35,11 +37,16 @@ button { cursor: pointer; }
   padding: 7mm;
   background: white;
   color: #1f2937;
-  font-family: Arial, "Be Vietnam Pro", sans-serif;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 11px;
   line-height: 1.35;
+  font-synthesis: none;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
   box-shadow: 0 8px 28px rgb(15 23 42 / 14%);
 }
+
+.invoice-a5-page * { font-family: Arial, Helvetica, sans-serif; }
 
 .invoice-a5-header {
   display: grid;
@@ -54,14 +61,14 @@ button { cursor: pointer; }
   margin: 0 0 1mm;
   color: #991b1b;
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.08;
   text-transform: uppercase;
 }
 
 .invoice-a5-store p,
 .invoice-a5-title p { margin: 0.4mm 0; font-size: 9px; }
-.invoice-a5-store .invoice-a5-bank { margin-top: 1mm; font-weight: 800; }
+.invoice-a5-store .invoice-a5-bank { margin-top: 1mm; font-weight: 700; }
 .invoice-a5-title { text-align: center; }
 
 .invoice-a5-general-qr { text-align: center; }
@@ -85,7 +92,7 @@ button { cursor: pointer; }
 .invoice-a5-table { width: 100%; margin-top: 1mm; border-collapse: collapse; table-layout: fixed; }
 .invoice-a5-table th,
 .invoice-a5-table td { border: 1px solid #b91c1c; padding: 1.4mm 1mm; vertical-align: top; overflow-wrap: anywhere; }
-.invoice-a5-table th { background: #fff7ed; color: #991b1b; font-size: 9px; font-weight: 900; text-align: center; text-transform: uppercase; }
+.invoice-a5-table th { background: #fff7ed; color: #991b1b; font-size: 9px; font-weight: 700; text-align: center; text-transform: uppercase; }
 .invoice-a5-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
 .invoice-a5-table tfoot td { background: #fff7ed; color: #7f1d1d; }
 .invoice-col-index { width: 6%; }
@@ -96,9 +103,9 @@ button { cursor: pointer; }
 .invoice-col-total { width: 20%; }
 .invoice-number { text-align: right; font-variant-numeric: tabular-nums; }
 .invoice-center { text-align: center; }
-.invoice-strong { font-weight: 800; }
-.invoice-total-label { font-weight: 900; text-align: center; }
-.invoice-grand-total { font-size: 12px; font-weight: 900; }
+.invoice-strong { font-weight: 700; }
+.invoice-total-label { font-weight: 700; text-align: center; }
+.invoice-grand-total { font-size: 12px; font-weight: 700; }
 
 .invoice-a5-discount { display: flex; justify-content: flex-end; gap: 6mm; margin-top: 1.5mm; font-size: 9px; }
 .invoice-a5-words { min-height: 8mm; margin: 2mm 0 0; padding: 2mm 0; border-bottom: 1px dotted #b91c1c; color: #7f1d1d; }
@@ -126,6 +133,36 @@ button { cursor: pointer; }
 .invoice-a5-footer strong { display: block; font-size: 11px; }
 .invoice-a5-footer span { display: block; margin-top: 1mm; color: #6b7280; font-size: 8px; }
 
+.invoice-paper-a4 {
+  width: min(210mm, 100%);
+  min-height: 297mm;
+  padding: 12mm;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.invoice-paper-a4 .invoice-a5-header { grid-template-columns: minmax(0, 1fr) 36mm minmax(0, 1fr); gap: 7mm; }
+.invoice-paper-a4 .invoice-a5-store h1,
+.invoice-paper-a4 .invoice-a5-title h2 { font-size: 20px; }
+.invoice-paper-a4 .invoice-a5-store p,
+.invoice-paper-a4 .invoice-a5-title p { font-size: 11px; }
+.invoice-paper-a4 .invoice-a5-general-qr img,
+.invoice-paper-a4 .invoice-a5-general-qr > span { width: 34mm; height: 34mm; }
+.invoice-paper-a4 .invoice-a5-general-qr small { font-size: 9px; }
+.invoice-paper-a4 .invoice-a5-meta { margin-top: 5mm; padding: 3mm 0; gap: 2mm 12mm; }
+.invoice-paper-a4 .invoice-a5-table { margin-top: 2mm; }
+.invoice-paper-a4 .invoice-a5-table th { font-size: 11px; }
+.invoice-paper-a4 .invoice-a5-table th,
+.invoice-paper-a4 .invoice-a5-table td { padding: 2.2mm 1.8mm; }
+.invoice-paper-a4 .invoice-grand-total { font-size: 14px; }
+.invoice-paper-a4 .invoice-a5-discount,
+.invoice-paper-a4 .invoice-a5-footer p { font-size: 11px; }
+.invoice-paper-a4 .invoice-a5-words { min-height: 11mm; padding: 3mm 0; }
+.invoice-paper-a4 .invoice-a5-order-qr img { width: 34mm; height: 34mm; }
+.invoice-paper-a4 .invoice-a5-order-qr p,
+.invoice-paper-a4 .invoice-a5-footer span { font-size: 10px; }
+.invoice-paper-a4 .invoice-a5-footer strong { font-size: 13px; }
+.invoice-paper-a4 .invoice-a5-footer div { min-height: 34mm; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
@@ -134,16 +171,18 @@ button { cursor: pointer; }
   }
 }
 
-@page { size: A5 portrait; margin: 5mm; }
+@page flowpos-a4 { size: A4 portrait; margin: 10mm; }
+@page flowpos-a5 { size: A5 portrait; margin: 5mm; }
 
 @media print {
-  html, body, #root { width: auto !important; min-width: 0 !important; min-height: 0 !important; overflow: visible !important; background: white !important; }
-  body * { visibility: hidden !important; }
-  .invoice-print-root, .invoice-print-root * { visibility: visible !important; }
+  html, body { width: auto !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important; overflow: visible !important; background: white !important; }
+  body > * { display: none !important; }
+  body > #flowpos-print-portal { display: block !important; }
+  .invoice-print-portal, .invoice-print-portal * { visibility: visible !important; }
+  .invoice-paper-a4 { page: flowpos-a4; width: 190mm !important; }
+  .invoice-paper-a5 { page: flowpos-a5; width: 138mm !important; }
   .invoice-print-root {
-    position: absolute;
-    inset: 0 auto auto 0;
-    width: 138mm !important;
+    position: static !important;
     min-height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -156,6 +195,5 @@ button { cursor: pointer; }
   .invoice-print-root table { width: 100% !important; min-width: 0 !important; overflow: visible !important; }
   .invoice-print-root thead { display: table-header-group; }
   .invoice-print-root tfoot { display: table-row-group; }
-  .invoice-a5-preview, main, section, div { overflow: visible !important; }
-  .print-hidden { display: none !important; }
+  .invoice-print-portal, .invoice-print-root, .invoice-print-root section, .invoice-print-root div { overflow: visible !important; }
 }

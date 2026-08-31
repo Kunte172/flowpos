@@ -5,6 +5,7 @@ import { PERMISSIONS } from "../auth/permissions";
 import VietQrSettingsModal from "../components/VietQrSettingsModal";
 import EInvoiceDraftModal from "../components/EInvoiceDraftModal";
 import InvoiceDocument from "../components/InvoiceDocument";
+import InvoicePrintDialog from "../components/InvoicePrintDialog";
 import { useApp } from "../store/AppContext";
 import { money, shortDate } from "../utils/format";
 import { buildVietQrUrl } from "../utils/vietqr";
@@ -28,6 +29,7 @@ export default function InvoicesPage({ navigate }) {
   const [showQr, setShowQr] = useState(false);
   const [qrRevision, setQrRevision] = useState(0);
   const [showEInvoice, setShowEInvoice] = useState(false);
+  const [showPrintDialog, setShowPrintDialog] = useState(false);
 
   const filtered = useMemo(() => orders.filter((order) =>
     (filter === "Tất cả" || order.status === filter)
@@ -43,7 +45,7 @@ export default function InvoicesPage({ navigate }) {
     if (!filtered.some((order) => order.id === selectedId)) setSelectedId(filtered[0]?.id || "");
   }, [filtered, selectedId]);
 
-  useEffect(() => { setShowQr(false); setQrRevision(0); setShowEInvoice(false); }, [selectedId]);
+  useEffect(() => { setShowQr(false); setQrRevision(0); setShowEInvoice(false); setShowPrintDialog(false); }, [selectedId]);
 
   useEffect(() => {
     if (pagedOrders.length && !pagedOrders.some((order) => order.id === selectedId)) setSelectedId(pagedOrders[0].id);
@@ -82,7 +84,7 @@ export default function InvoicesPage({ navigate }) {
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {selected ? <>
-          <div className="print-hidden flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4"><div><p className="font-extrabold text-slate-900">Chi tiết {selected.id}</p><p className="text-xs text-slate-500">Mẫu A5 dọc · QR đầu hóa đơn không gắn số tiền</p></div><div className="flex flex-wrap gap-2">{canManageEInvoice && <button onClick={() => setShowEInvoice(true)} className="inline-flex items-center gap-2 rounded-xl border border-violet-200 px-4 py-2.5 text-sm font-bold text-violet-700"><FileBadge2 size={17} /> HĐ điện tử</button>}{vietQrUrl && <button type="button" onClick={() => setShowQr((value) => !value)} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 px-4 py-2.5 text-sm font-bold text-blue-700">{showQr ? <EyeOff size={17} /> : <QrCode size={17} />} {showQr ? "Ẩn QR hóa đơn" : "Hiện QR hóa đơn"}</button>}{showQr && vietQrUrl && <button type="button" onClick={() => setQrRevision((value) => value + 1)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600"><RefreshCw size={17} /> Làm mới</button>}<button onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white"><Printer size={17} /> In A5</button>{canDelete && <button disabled={deleting} onClick={removeInvoice} className="inline-flex items-center gap-2 rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"><Trash2 size={17} /> {deleting ? "Đang xóa..." : "Xóa"}</button>}</div></div>
+          <div className="print-hidden flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4"><div><p className="font-extrabold text-slate-900">Chi tiết {selected.id}</p><p className="text-xs text-slate-500">Xem trước A5 · Có thể chọn A4 hoặc A5 khi in</p></div><div className="flex flex-wrap gap-2">{canManageEInvoice && <button onClick={() => setShowEInvoice(true)} className="inline-flex items-center gap-2 rounded-xl border border-violet-200 px-4 py-2.5 text-sm font-bold text-violet-700"><FileBadge2 size={17} /> HĐ điện tử</button>}{vietQrUrl && <button type="button" onClick={() => setShowQr((value) => !value)} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 px-4 py-2.5 text-sm font-bold text-blue-700">{showQr ? <EyeOff size={17} /> : <QrCode size={17} />} {showQr ? "Ẩn QR hóa đơn" : "Hiện QR hóa đơn"}</button>}{showQr && vietQrUrl && <button type="button" onClick={() => setQrRevision((value) => value + 1)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600"><RefreshCw size={17} /> Làm mới</button>}<button onClick={() => setShowPrintDialog(true)} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white"><Printer size={17} /> In hóa đơn</button>{canDelete && <button disabled={deleting} onClick={removeInvoice} className="inline-flex items-center gap-2 rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"><Trash2 size={17} /> {deleting ? "Đang xóa..." : "Xóa"}</button>}</div></div>
 
           <div className="print-hidden flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 text-xs"><span className="font-bold text-slate-500">Trạng thái hóa đơn</span><select disabled={!canUpdate} value={selected.status} onChange={(event) => updateOrderStatus(selected.id, event.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold disabled:bg-slate-100">{statuses.map((status) => <option key={status}>{status}</option>)}</select></div>
 
@@ -92,5 +94,6 @@ export default function InvoicesPage({ navigate }) {
     </div>
     {showSettings && <VietQrSettingsModal settings={paymentSettings} onClose={() => setShowSettings(false)} onSave={updatePaymentSettings} />}
     {showEInvoice && selected && <EInvoiceDraftModal order={selected} onClose={() => setShowEInvoice(false)} onSave={saveEInvoiceDraft} />}
+    <InvoicePrintDialog open={showPrintDialog} order={selected} storeName={user.storeName} sellerName={user.fullName} paymentSettings={paymentSettings} showInvoiceQr={showQr} invoiceQrUrl={refreshedQrUrl} onClose={() => setShowPrintDialog(false)} />
   </div>;
 }

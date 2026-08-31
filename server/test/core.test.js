@@ -110,9 +110,11 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   assert.match(a5Migration, /FROM "Product" AS product/);
 });
 
-test("hóa đơn A5 giữ QR chung, QR theo hóa đơn và không ép bảng tràn khổ", async () => {
+test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vùng in", async () => {
   const invoice = await readFile(new URL("../../src/components/InvoiceDocument.jsx", import.meta.url), "utf8");
   const invoicePage = await readFile(new URL("../../src/pages/InvoicesPage.jsx", import.meta.url), "utf8");
+  const saleSuccess = await readFile(new URL("../../src/components/SaleSuccessModal.jsx", import.meta.url), "utf8");
+  const printDialog = await readFile(new URL("../../src/components/InvoicePrintDialog.jsx", import.meta.url), "utf8");
   const printCss = await readFile(new URL("../../src/index.css", import.meta.url), "utf8");
   const vietQr = await readFile(new URL("../../src/utils/vietqr.js", import.meta.url), "utf8");
   assert.match(invoice, /ĐẠI LÝ ĐẶNG HƯƠNG/);
@@ -120,9 +122,22 @@ test("hóa đơn A5 giữ QR chung, QR theo hóa đơn và không ép bảng tr�
   assert.match(invoice, /Thành tiền \(bằng chữ\)/);
   assert.match(invoice, /buildGeneralVietQrUrl/);
   assert.match(invoicePage, /Hiện QR hóa đơn/);
+  assert.match(invoicePage, /> In hóa đơn</);
+  assert.match(saleSuccess, /> In hóa đơn</);
+  assert.doesNotMatch(invoicePage, /window\.print/);
+  assert.doesNotMatch(saleSuccess, /window\.print/);
+  assert.match(printDialog, /Hóa đơn A4/);
+  assert.match(printDialog, /Hóa đơn A5/);
+  assert.match(printDialog, /createPortal/);
+  assert.match(printDialog, /flowpos-print-portal/);
+  assert.equal((printDialog.match(/window\.print\(\)/g) || []).length, 1);
   assert.match(vietQr, /qr_only\.png/);
-  assert.match(printCss, /@page \{ size: A5 portrait; margin: 5mm; \}/);
-  assert.match(printCss, /width: 138mm !important/);
+  assert.match(printCss, /@page flowpos-a4 \{ size: A4 portrait; margin: 10mm; \}/);
+  assert.match(printCss, /@page flowpos-a5 \{ size: A5 portrait; margin: 5mm; \}/);
+  assert.match(printCss, /body > #flowpos-print-portal/);
+  assert.match(printCss, /position: static !important/);
+  assert.match(printCss, /font-family: Arial, Helvetica, sans-serif/);
+  assert.doesNotMatch(printCss, /invoice-a5-page[^}]*Be Vietnam Pro/);
   assert.doesNotMatch(invoice, /min-w-140/);
   assert.equal(vietnameseMoneyWords(5_485_617), "Năm triệu bốn trăm tám mươi lăm nghìn sáu trăm mười bảy đồng");
 });

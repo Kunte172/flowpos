@@ -2,9 +2,11 @@ import { CheckCircle2, EyeOff, Printer, QrCode, X } from "lucide-react";
 import { useState } from "react";
 import { buildVietQrUrl } from "../utils/vietqr";
 import InvoiceDocument from "./InvoiceDocument";
+import InvoicePrintDialog from "./InvoicePrintDialog";
 
 export default function SaleSuccessModal({ order, storeName, sellerName, paymentSettings, onClose }) {
   const [showInvoiceQr, setShowInvoiceQr] = useState(false);
+  const [showPrintDialog, setShowPrintDialog] = useState(false);
   const invoiceQrUrl = buildVietQrUrl(paymentSettings, order.total, order.id);
 
   return (
@@ -24,9 +26,10 @@ export default function SaleSuccessModal({ order, storeName, sellerName, payment
         <footer className="print-hidden grid grid-cols-2 gap-3 border-t border-slate-100 p-5 sm:grid-cols-3 sm:p-6">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-extrabold text-slate-600 hover:bg-slate-50">Bỏ qua</button>
           {invoiceQrUrl && <button type="button" onClick={() => setShowInvoiceQr((value) => !value)} className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 px-3 py-3 text-sm font-extrabold text-blue-700">{showInvoiceQr ? <EyeOff size={18} /> : <QrCode size={18} />} {showInvoiceQr ? "Ẩn QR HĐ" : "Hiện QR HĐ"}</button>}
-          <button type="button" onClick={() => window.print()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white hover:bg-blue-700"><Printer size={18} /> In hóa đơn</button>
+          <button type="button" onClick={() => setShowPrintDialog(true)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white hover:bg-blue-700"><Printer size={18} /> In hóa đơn</button>
         </footer>
       </div>
+      <InvoicePrintDialog open={showPrintDialog} order={order} storeName={storeName} sellerName={sellerName} paymentSettings={paymentSettings} showInvoiceQr={showInvoiceQr} invoiceQrUrl={invoiceQrUrl} onClose={() => setShowPrintDialog(false)} />
     </div>
   );
 }

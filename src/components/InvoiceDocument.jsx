@@ -33,12 +33,16 @@ export default function InvoiceDocument({
   paymentSettings,
   showInvoiceQr = false,
   invoiceQrUrl = "",
+  paperSize = "A5",
+  printable = false,
 }) {
   const generalQrUrl = buildGeneralVietQrUrl(paymentSettings);
   const date = invoiceDate(order.createdAt);
   const totalQuantity = order.items?.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0;
 
-  return <article className="invoice-print-root invoice-a5-page">
+  const normalizedPaperSize = paperSize === "A4" ? "a4" : "a5";
+
+  return <article className={`invoice-document invoice-a5-page invoice-paper-${normalizedPaperSize}${printable ? " invoice-print-root" : ""}`}>
     <header className="invoice-a5-header">
       <section className="invoice-a5-store">
         <h1>{storeName || "ĐẠI LÝ ĐẶNG HƯƠNG"}</h1>
