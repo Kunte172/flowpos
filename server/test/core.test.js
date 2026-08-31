@@ -7,13 +7,12 @@ process.env.DIRECT_URL ||= process.env.DATABASE_URL;
 process.env.JWT_ACCESS_SECRET ||= "test-secret-with-at-least-thirty-two-characters";
 
 const { calculateProductPricing } = await import("../src/utils/pricing.js");
-const { calculateDiscount } = await import("../src/routes/orders.routes.js");
+const { calculateDiscount, calculateOrderTotals } = await import("../src/utils/discounts.js");
 const { PERMISSIONS, roleHasPermission } = await import("../src/config/rbac.js");
 const { publicOrder } = await import("../src/utils/order.js");
 const { LATEST_MIGRATION } = await import("../src/config/database.js");
 const { buildInventorySuggestions, findSupplier } = await import("../../src/utils/inventorySuggestions.js");
 const { vietnameseMoneyWords } = await import("../../src/utils/vietnameseNumber.js");
-const { calculateCheckoutTotals } = await import("../../src/utils/discounts.js");
 
 test("tính giá nhập và giá bán từ giá niêm yết", () => {
   assert.deepEqual(calculateProductPricing({
@@ -36,13 +35,10 @@ test("tính chiết khấu đơn theo phần trăm và số tiền", () => {
 });
 
 test("tính đồng thời chiết khấu từng mặt hàng và toàn hóa đơn", () => {
-  const result = calculateCheckoutTotals([
-    { id: "a", name: "Ống", price: 100_000, quantity: 2 },
-    { id: "b", name: "Van", price: 50_000, quantity: 1 },
-  ], {
-    a: { discountType: "PERCENT", discountValue: 10 },
-    b: { discountType: "AMOUNT", discountValue: 5_000 },
-  }, "PERCENT", 10);
+  const result = calculateOrderTotals([
+    { grossSubtotal: 200_000, discountAmount: 20_000, subtotal: 180_000 },
+    { grossSubtotal: 50_000, discountAmount: 5_000, subtotal: 45_000 },
+  ], "PERCENT", 10);
   assert.equal(result.grossSubtotal, 250_000);
   assert.equal(result.itemDiscountAmount, 25_000);
   assert.equal(result.subtotal, 225_000);
@@ -141,6 +137,9 @@ test("POS có bước kiểm tra chiết khấu trước khi xác nhận thanh t
   assert.match(reviewModal, /Kiểm tra & chiết khấu/);
   assert.match(reviewModal, /Chiết khấu toàn hóa đơn/);
   assert.match(reviewModal, /Tiếp tục thanh toán/);
+  assert.match(reviewModal, /expandedLines/);
+  assert.match(reviewModal, /aria-expanded/);
+  assert.match(reviewModal, /Chiết khấu mặt hàng/);
   assert.match(orderRoutes, /itemDiscountAmount/);
   assert.match(orderRoutes, /grossSubtotal/);
 });

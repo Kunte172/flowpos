@@ -9,6 +9,7 @@ import { authenticate } from "../middleware/authenticate.js";
 import { authorizePermission } from "../middleware/authorize.js";
 import { HttpError } from "../utils/http-error.js";
 import { publicOrder } from "../utils/order.js";
+import { calculateDiscount, calculateOrderTotals } from "../utils/discounts.js";
 import { writeAudit } from "../services/audit.service.js";
 
 const router = Router();
@@ -39,18 +40,6 @@ const eInvoiceDraftSchema = z.object({
 function createOrderCode() {
   const date = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   return `HD-${date}-${crypto.randomInt(100000, 999999)}`;
-}
-
-export function calculateDiscount(subtotal, discountType, discountValue) {
-  if (discountType === "PERCENT" && discountValue > 100) {
-    throw new HttpError(422, "Chiết khấu phần trăm không được vượt quá 100%.");
-  }
-  const discountAmount = discountType === "PERCENT"
-    ? Math.floor((subtotal * discountValue) / 100)
-    : discountType === "AMOUNT"
-      ? Math.min(discountValue, subtotal)
-      : 0;
-  return { discountAmount, total: subtotal - discountAmount };
 }
 
 router.use(authenticate);
@@ -96,9 +85,7 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
         subtotal: lineDiscount.total,
       };
     });
-    const subtotal = lines.reduce((sum, line) => sum + line.subtotal, 0);
-    const itemDiscountAmount = lines.reduce((sum, line) => sum + line.discountAmount, 0);
-    const { discountAmount, total } = calculateDiscount(subtotal, input.discountType, input.discountValue);
+    const { subtotal, itemDiscountAmount, orderDiscountAmount: discountAmount, total } = calculateOrderTotals(lines, input.discountType, input.discountValue);
 
     for (const line of lines) {
       const updated = await tx.product.updateMany({
