@@ -50,7 +50,7 @@ button { cursor: pointer; }
 
 .invoice-a5-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 29mm minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 24mm minmax(0, 1fr);
   align-items: start;
   gap: 3mm;
   color: #991b1b;
@@ -72,9 +72,8 @@ button { cursor: pointer; }
 .invoice-a5-title { text-align: center; }
 
 .invoice-a5-general-qr { text-align: center; }
-.invoice-a5-general-qr img { display: block; width: 27mm; height: 27mm; margin: 0 auto; object-fit: contain; }
-.invoice-a5-general-qr > span { display: grid; width: 27mm; height: 27mm; place-items: center; border: 1px dashed #fca5a5; color: #991b1b; font-size: 8px; }
-.invoice-a5-general-qr small { display: block; margin-top: 0.5mm; color: #7f1d1d; font-size: 7px; font-weight: 700; }
+.invoice-a5-general-qr img { display: block; width: 22mm; height: 22mm; margin: 0 auto; object-fit: contain; }
+.invoice-a5-general-qr > span { display: grid; width: 22mm; height: 22mm; margin: 0 auto; place-items: center; border: 1px dashed #fca5a5; color: #991b1b; font-size: 8px; }
 
 .invoice-a5-meta {
   display: grid;
@@ -141,14 +140,13 @@ button { cursor: pointer; }
   font-size: 13px;
   line-height: 1.45;
 }
-.invoice-paper-a4 .invoice-a5-header { grid-template-columns: minmax(0, 1fr) 36mm minmax(0, 1fr); gap: 7mm; }
+.invoice-paper-a4 .invoice-a5-header { grid-template-columns: minmax(0, 1fr) 29mm minmax(0, 1fr); gap: 7mm; }
 .invoice-paper-a4 .invoice-a5-store h1,
 .invoice-paper-a4 .invoice-a5-title h2 { font-size: 20px; }
 .invoice-paper-a4 .invoice-a5-store p,
 .invoice-paper-a4 .invoice-a5-title p { font-size: 11px; }
 .invoice-paper-a4 .invoice-a5-general-qr img,
-.invoice-paper-a4 .invoice-a5-general-qr > span { width: 34mm; height: 34mm; }
-.invoice-paper-a4 .invoice-a5-general-qr small { font-size: 9px; }
+.invoice-paper-a4 .invoice-a5-general-qr > span { width: 27mm; height: 27mm; }
 .invoice-paper-a4 .invoice-a5-meta { margin-top: 5mm; padding: 3mm 0; gap: 2mm 12mm; }
 .invoice-paper-a4 .invoice-a5-table { margin-top: 2mm; }
 .invoice-paper-a4 .invoice-a5-table th { font-size: 11px; }
