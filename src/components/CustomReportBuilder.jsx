@@ -32,8 +32,9 @@ async function exportReport(report) {
     "Khách hàng": order.customer,
     "Thanh toán": order.payment,
     "Trạng thái": order.status,
-    "Tạm tính": order.subtotal,
-    "Chiết khấu": order.discountAmount,
+    "Tiền hàng": order.grossSubtotal,
+    "CK mặt hàng": order.itemDiscountAmount,
+    "CK hóa đơn": order.discountAmount,
     "Tổng tiền": order.total,
   }));
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(orders), "Hóa đơn");
@@ -43,6 +44,10 @@ async function exportReport(report) {
     "Sản phẩm": item.name,
     "Số lượng": item.quantity,
     "Đơn giá": item.price,
+    "Tiền hàng": item.grossSubtotal,
+    "Loại chiết khấu": item.discountType,
+    "Giá trị chiết khấu": item.discountValue,
+    "Tiền chiết khấu": item.discountAmount,
     "Thành tiền": item.subtotal,
   })));
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(lines), "Chi tiết hàng");

@@ -126,6 +126,7 @@ button { cursor: pointer; }
 }
 .invoice-a5-order-qr img { width: 27mm; height: 27mm; object-fit: contain; }
 .invoice-a5-order-qr p { margin: 1mm 0 0; font-size: 8px; }
+.invoice-line-discount { display: block; margin-top: .6mm; color: #047857; font-size: 7px; font-weight: 700; }
 
 .invoice-a5-footer { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 4mm; color: #7f1d1d; text-align: center; break-inside: avoid; page-break-inside: avoid; }
 .invoice-a5-footer div { min-height: 25mm; }

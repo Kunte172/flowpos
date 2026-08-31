@@ -76,7 +76,7 @@ export default function InvoiceDocument({
       <thead><tr><th>TT</th><th>Tên hàng</th><th>ĐVT</th><th>S.lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
       <tbody>{order.items?.map((item, index) => <tr key={`${order.id}-${item.id}-${index}`}>
         <td className="invoice-number">{index + 1}</td>
-        <td>{item.name}</td>
+        <td>{item.name}{item.discountAmount > 0 && <small className="invoice-line-discount">CK {item.discountType === "PERCENT" ? `${item.discountValue}%` : money(item.discountAmount)}</small>}</td>
         <td className="invoice-center">{item.unit || "—"}</td>
         <td className="invoice-number">{quantity(item.quantity)}</td>
         <td className="invoice-number">{money(item.price)}</td>
@@ -87,7 +87,11 @@ export default function InvoiceDocument({
       </tfoot>
     </table>
 
-    {order.discountAmount > 0 && <div className="invoice-a5-discount"><span>Tạm tính: {money(order.subtotal)}</span><span>Chiết khấu: -{money(order.discountAmount)}</span></div>}
+    {(order.itemDiscountAmount > 0 || order.discountAmount > 0) && <div className="invoice-a5-discount">
+      <span>Tiền hàng: {money(order.grossSubtotal || order.subtotal + (order.itemDiscountAmount || 0))}</span>
+      {order.itemDiscountAmount > 0 && <span>CK mặt hàng: -{money(order.itemDiscountAmount)}</span>}
+      {order.discountAmount > 0 && <span>CK hóa đơn: -{money(order.discountAmount)}</span>}
+    </div>}
 
     <p className="invoice-a5-words"><strong>Thành tiền (bằng chữ):</strong> {vietnameseMoneyWords(order.total)}.</p>
 

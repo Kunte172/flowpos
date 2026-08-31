@@ -84,8 +84,9 @@ export function AppProvider({ children }) {
       .filter((item) => item.quantity > 0));
   };
 
-  const checkout = async ({ requestKey, customer, customerId, customerPhone, channel = "Tại quầy", payment = "QR ngân hàng", discountType = "NONE", discountValue = 0 }) => {
+  const checkout = async ({ requestKey, customer, customerId, customerPhone, channel = "Tại quầy", payment = "QR ngân hàng", discountType = "NONE", discountValue = 0, itemDiscounts = [] }) => {
     if (!cart.length) return null;
+    const discountByProduct = new Map(itemDiscounts.map((item) => [item.productId, item]));
     const { order } = await apiFetch("/api/orders", {
       method: "POST",
       body: JSON.stringify({
@@ -97,7 +98,10 @@ export function AppProvider({ children }) {
         payment,
         discountType,
         discountValue,
-        items: cart.map((item) => ({ productId: item.id, quantity: item.quantity })),
+        items: cart.map((item) => {
+          const discount = discountByProduct.get(item.id) || { discountType: "NONE", discountValue: 0 };
+          return { productId: item.id, quantity: item.quantity, discountType: discount.discountType, discountValue: discount.discountValue };
+        }),
       }),
     });
     setCart([]);
