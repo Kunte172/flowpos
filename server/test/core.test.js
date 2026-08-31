@@ -151,7 +151,8 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   const printDialog = await readFile(new URL("../../src/components/InvoicePrintDialog.jsx", import.meta.url), "utf8");
   const printCss = await readFile(new URL("../../src/index.css", import.meta.url), "utf8");
   const vietQr = await readFile(new URL("../../src/utils/vietqr.js", import.meta.url), "utf8");
-  assert.match(invoice, /ĐẠI LÝ ĐẶNG HƯƠNG/);
+  assert.match(invoice, /ĐẠI LÝ ĐĂNG HƯƠNG/);
+  assert.doesNotMatch(invoice, />QR thanh toán chung</);
   assert.match(invoice, /ĐVT/);
   assert.match(invoice, /Thành tiền \(bằng chữ\)/);
   assert.match(invoice, /buildGeneralVietQrUrl/);
@@ -171,6 +172,7 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(printCss, /body > #flowpos-print-portal/);
   assert.match(printCss, /position: static !important/);
   assert.match(printCss, /font-family: Arial, Helvetica, sans-serif/);
+  assert.match(printCss, /width: 22mm; height: 22mm/);
   assert.doesNotMatch(printCss, /invoice-a5-page[^}]*Be Vietnam Pro/);
   assert.doesNotMatch(invoice, /min-w-140/);
   assert.equal(vietnameseMoneyWords(5_485_617), "Năm triệu bốn trăm tám mươi lăm nghìn sáu trăm mười bảy đồng");
