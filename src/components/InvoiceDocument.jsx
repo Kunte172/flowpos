@@ -45,13 +45,13 @@ export default function InvoiceDocument({
   return <article className={`invoice-document invoice-a5-page invoice-paper-${normalizedPaperSize}${printable ? " invoice-print-root" : ""}`}>
     <header className="invoice-a5-header">
       <section className="invoice-a5-store">
-        <h1>{storeName || "ĐẠI LÝ ĐẶNG HƯƠNG"}</h1>
+        <h1>{storeName || "ĐẠI LÝ ĐĂNG HƯƠNG"}</h1>
         <p><strong>ĐC:</strong> {legacyHeader.address}</p>
         <p><strong>ĐT:</strong> {legacyHeader.phones}</p>
         {paymentSettings?.configured && <p className="invoice-a5-bank">{paymentSettings.accountName} · STK {paymentSettings.accountNo}</p>}
       </section>
 
-      <section className="invoice-a5-general-qr" aria-label="QR thanh toán chung">
+      <section className="invoice-a5-general-qr">
         {generalQrUrl
           ? <img src={generalQrUrl} alt="QR thanh toán chung của cửa hàng" />
           : <span>Chưa cấu hình<br />VietQR</span>}
