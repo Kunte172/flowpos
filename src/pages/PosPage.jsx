@@ -162,7 +162,7 @@ export default function PosPage() {
         </div>
         <div className="shrink-0 border-t border-slate-100 bg-white px-6 py-4"><button disabled={paying} className="w-full rounded-xl bg-blue-600 py-3 font-extrabold text-white hover:bg-blue-700 disabled:opacity-60">{paying ? "Đang xử lý..." : "Xác nhận đã thanh toán"}</button></div>
       </motion.form></motion.div>}</AnimatePresence>
-      <AnimatePresence>{success && <SaleSuccessModal order={success} storeName={user.storeName} onClose={() => setSuccess(null)} />}</AnimatePresence>
+      <AnimatePresence>{success && <SaleSuccessModal order={success} storeName={user.storeName} sellerName={user.fullName} paymentSettings={paymentSettings} onClose={() => setSuccess(null)} />}</AnimatePresence>
     </div>
   );
 }

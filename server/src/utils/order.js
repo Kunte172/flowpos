@@ -25,6 +25,7 @@ export function publicOrder(order) {
     items: order.items?.map((item) => ({
       id: item.productId,
       name: item.productName,
+      unit: item.unit || "",
       purchasePrice: item.purchasePrice,
       price: item.price,
       quantity: item.quantity,

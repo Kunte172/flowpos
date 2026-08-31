@@ -12,6 +12,7 @@ const { PERMISSIONS, roleHasPermission } = await import("../src/config/rbac.js")
 const { publicOrder } = await import("../src/utils/order.js");
 const { LATEST_MIGRATION } = await import("../src/config/database.js");
 const { buildInventorySuggestions, findSupplier } = await import("../../src/utils/inventorySuggestions.js");
+const { vietnameseMoneyWords } = await import("../../src/utils/vietnameseNumber.js");
 
 test("tính giá nhập và giá bán từ giá niêm yết", () => {
   assert.deepEqual(calculateProductPricing({
@@ -77,20 +78,22 @@ test("API hóa đơn không làm lộ requestKey nội bộ", () => {
     payment: "Tiền mặt",
     status: "Đã thanh toán",
     createdAt: new Date("2026-08-15T00:00:00Z"),
-    items: [],
+    items: [{ productId: "product-1", productName: "Ống nước", unit: "cây", purchasePrice: 5_000, price: 8_000, quantity: 2, subtotal: 16_000 }],
   });
   assert.equal(result.id, "HD-TEST");
+  assert.equal(result.items[0].unit, "cây");
   assert.equal("requestKey" in result, false);
 });
 
 test("migration nâng cấp tính năng là mới nhất và tương thích dữ liệu cũ", async () => {
-  assert.equal(LATEST_MIGRATION, "20260826000000_v2_soft_delete_orders");
+  assert.equal(LATEST_MIGRATION, "20260831000000_a5_invoice_unit");
   const schema = await readFile(new URL("../prisma/schema.prisma", import.meta.url), "utf8");
   const hardeningMigration = await readFile(new URL("../prisma/migrations/20260815040000_cloud_hardening/migration.sql", import.meta.url), "utf8");
   const operationsMigration = await readFile(new URL("../prisma/migrations/20260815050000_operations_upgrade/migration.sql", import.meta.url), "utf8");
   const featureMigration = await readFile(new URL("../prisma/migrations/20260818000000_feature_upgrade/migration.sql", import.meta.url), "utf8");
   const saleStatusMigration = await readFile(new URL("../prisma/migrations/20260820000000_product_sale_status/migration.sql", import.meta.url), "utf8");
   const v2Migration = await readFile(new URL("../prisma/migrations/20260826000000_v2_soft_delete_orders/migration.sql", import.meta.url), "utf8");
+  const a5Migration = await readFile(new URL("../prisma/migrations/20260831000000_a5_invoice_unit/migration.sql", import.meta.url), "utf8");
   assert.doesNotMatch(schema, /model Branch|branchId/);
   assert.match(schema, /model StockReceipt/);
   assert.match(schema, /model AuditLog/);
@@ -102,6 +105,26 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   assert.match(featureMigration, /ADD COLUMN "eInvoiceStatus" TEXT NOT NULL DEFAULT 'NONE'/);
   assert.match(saleStatusMigration, /ADD COLUMN "isForSale" BOOLEAN NOT NULL DEFAULT true/);
   assert.match(v2Migration, /ADD COLUMN "isDeleted" BOOLEAN NOT NULL DEFAULT false/);
+  assert.match(schema, /unit\s+String\s+@default\(""\)/);
+  assert.match(a5Migration, /ALTER TABLE "OrderItem" ADD COLUMN "unit"/);
+  assert.match(a5Migration, /FROM "Product" AS product/);
+});
+
+test("hóa đơn A5 giữ QR chung, QR theo hóa đơn và không ép bảng tràn khổ", async () => {
+  const invoice = await readFile(new URL("../../src/components/InvoiceDocument.jsx", import.meta.url), "utf8");
+  const invoicePage = await readFile(new URL("../../src/pages/InvoicesPage.jsx", import.meta.url), "utf8");
+  const printCss = await readFile(new URL("../../src/index.css", import.meta.url), "utf8");
+  const vietQr = await readFile(new URL("../../src/utils/vietqr.js", import.meta.url), "utf8");
+  assert.match(invoice, /ĐẠI LÝ ĐẶNG HƯƠNG/);
+  assert.match(invoice, /ĐVT/);
+  assert.match(invoice, /Thành tiền \(bằng chữ\)/);
+  assert.match(invoice, /buildGeneralVietQrUrl/);
+  assert.match(invoicePage, /Hiện QR hóa đơn/);
+  assert.match(vietQr, /qr_only\.png/);
+  assert.match(printCss, /@page \{ size: A5 portrait; margin: 5mm; \}/);
+  assert.match(printCss, /width: 138mm !important/);
+  assert.doesNotMatch(invoice, /min-w-140/);
+  assert.equal(vietnameseMoneyWords(5_485_617), "Năm triệu bốn trăm tám mươi lăm nghìn sáu trăm mười bảy đồng");
 });
 
 test("sản phẩm ngừng kinh doanh bị chặn ở POS và giao diện không lộ giá nhập", async () => {

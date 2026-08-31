@@ -16,3 +16,10 @@ export function buildVietQrUrl(settings, amount, description) {
   });
   return `${base}?${params.toString()}`;
 }
+
+export function buildGeneralVietQrUrl(settings) {
+  if (!settings?.configured) return "";
+  const base = `https://img.vietqr.io/image/${encodeURIComponent(settings.bankId)}-${encodeURIComponent(settings.accountNo)}-qr_only.png`;
+  const params = new URLSearchParams({ accountName: settings.accountName });
+  return `${base}?${params.toString()}`;
+}

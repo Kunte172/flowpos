@@ -134,6 +134,7 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
           create: lines.map((line) => ({
             productId: line.product.id,
             productName: line.product.name,
+            unit: line.product.unit,
             purchasePrice: line.product.purchasePrice,
             price: line.product.price,
             quantity: line.quantity,
