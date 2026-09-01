@@ -40,9 +40,9 @@ button { cursor: pointer; }
   font-family: Arial, Helvetica, sans-serif;
   font-size: 11px;
   line-height: 1.35;
-  font-synthesis: weight;
-  text-rendering: geometricPrecision;
-  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+  text-rendering: auto;
+  -webkit-font-smoothing: auto;
   box-shadow: 0 8px 28px rgb(15 23 42 / 14%);
 }
 
@@ -61,13 +61,13 @@ button { cursor: pointer; }
   margin: 0 0 1mm;
   color: #991b1b;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.08;
   text-transform: uppercase;
 }
 
 .invoice-a5-store p,
-.invoice-a5-title p { margin: 0.4mm 0; font-size: 9px; font-weight: 600; }
+.invoice-a5-title p { margin: 0.4mm 0; font-size: 9px; font-weight: 700; }
 .invoice-a5-store .invoice-a5-bank { margin-top: 1mm; font-weight: 700; }
 .invoice-a5-title { text-align: center; }
 
@@ -83,7 +83,7 @@ button { cursor: pointer; }
   padding: 2mm 0;
   border-top: 1.25px solid #7f1d1d;
   color: #111827;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .invoice-a5-meta p { min-width: 0; margin: 0; }
@@ -92,11 +92,11 @@ button { cursor: pointer; }
 .invoice-a5-table { width: 100%; margin-top: 1mm; border-collapse: collapse; table-layout: fixed; }
 .invoice-a5-table th,
 .invoice-a5-table td { border: 1.25px solid #7f1d1d; padding: 1.4mm 1mm; vertical-align: top; overflow-wrap: anywhere; }
-.invoice-a5-table td { color: #111827; font-weight: 600; }
-.invoice-a5-table th { background: #fed7aa; color: #7f1d1d; font-size: 9px; font-weight: 800; text-align: center; text-transform: uppercase; }
+.invoice-a5-table td { color: #111827; font-weight: 700; }
+.invoice-a5-table th { background: #fed7aa; color: #7f1d1d; font-size: 9px; font-weight: 700; text-align: center; text-transform: uppercase; }
 .invoice-a5-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
 .invoice-a5-table tbody tr:nth-child(even) td { background: #f1f5f9; }
-.invoice-a5-table tfoot td { background: #fed7aa; color: #7f1d1d; font-weight: 800; }
+.invoice-a5-table tfoot td { background: #fed7aa; color: #7f1d1d; font-weight: 700; }
 .invoice-col-index { width: 6%; }
 .invoice-col-name { width: 35%; }
 .invoice-col-unit { width: 10%; }
@@ -105,12 +105,12 @@ button { cursor: pointer; }
 .invoice-col-total { width: 20%; }
 .invoice-number { text-align: right; font-variant-numeric: tabular-nums; }
 .invoice-center { text-align: center; }
-.invoice-strong { font-weight: 800; }
-.invoice-total-label { font-weight: 800; text-align: center; }
-.invoice-grand-total { font-size: 12px; font-weight: 800; }
+.invoice-strong { font-weight: 700; }
+.invoice-total-label { font-weight: 700; text-align: center; }
+.invoice-grand-total { font-size: 12px; font-weight: 700; }
 
 .invoice-a5-discount { display: flex; justify-content: flex-end; gap: 6mm; margin-top: 1.5mm; color: #111827; font-size: 9px; font-weight: 700; }
-.invoice-a5-words { min-height: 8mm; margin: 2mm 0 0; padding: 2mm 0; border-bottom: 1.25px solid #7f1d1d; color: #111827; font-weight: 600; }
+.invoice-a5-words { min-height: 8mm; margin: 2mm 0 0; padding: 2mm 0; border-bottom: 1.25px solid #7f1d1d; color: #111827; font-weight: 700; }
 
 .invoice-a5-order-qr {
   display: flex;
@@ -128,13 +128,13 @@ button { cursor: pointer; }
 }
 .invoice-a5-order-qr img { width: 27mm; height: 27mm; object-fit: contain; }
 .invoice-a5-order-qr p { margin: 1mm 0 0; font-size: 8px; }
-.invoice-line-discount { display: block; margin-top: .6mm; color: #065f46; font-size: 7px; font-weight: 800; }
+.invoice-line-discount { display: block; margin-top: .6mm; color: #065f46; font-size: 7px; font-weight: 700; }
 
 .invoice-a5-footer { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 4mm; color: #7f1d1d; text-align: center; break-inside: avoid; page-break-inside: avoid; }
 .invoice-a5-footer div { min-height: 25mm; }
 .invoice-a5-footer p { margin: 0 0 1mm; font-size: 9px; }
 .invoice-a5-footer strong { display: block; font-size: 11px; }
-.invoice-a5-footer span { display: block; margin-top: 1mm; color: #374151; font-size: 8px; font-weight: 600; }
+.invoice-a5-footer span { display: block; margin-top: 1mm; color: #374151; font-size: 8px; font-weight: 700; }
 
 .invoice-paper-a4 {
   width: min(210mm, 100%);
@@ -194,18 +194,18 @@ button { cursor: pointer; }
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
     color: #111827 !important;
-    font-weight: 600 !important;
+    font-weight: 700 !important;
     opacity: 1 !important;
     orphans: 3;
     widows: 3;
   }
   .invoice-print-root, .invoice-print-root * { opacity: 1 !important; text-shadow: none !important; }
-  .invoice-print-root p, .invoice-print-root span, .invoice-print-root td { color: #111827 !important; font-weight: 600 !important; }
-  .invoice-print-root h1, .invoice-print-root h2, .invoice-print-root strong, .invoice-print-root th, .invoice-print-root tfoot td { color: #7f1d1d !important; font-weight: 800 !important; }
+  .invoice-print-root p, .invoice-print-root span, .invoice-print-root td { color: #111827 !important; font-weight: 700 !important; }
+  .invoice-print-root h1, .invoice-print-root h2, .invoice-print-root strong, .invoice-print-root th, .invoice-print-root tfoot td { color: #7f1d1d !important; font-weight: 700 !important; }
   .invoice-print-root .invoice-a5-table th, .invoice-print-root .invoice-a5-table tfoot td { background: #fed7aa !important; }
   .invoice-print-root .invoice-a5-table tbody tr:nth-child(even) td { background: #e2e8f0 !important; }
   .invoice-print-root .invoice-a5-table th, .invoice-print-root .invoice-a5-table td { border: 1.25px solid #4c0519 !important; }
-  .invoice-print-root .invoice-line-discount { color: #064e3b !important; font-weight: 800 !important; }
+  .invoice-print-root .invoice-line-discount { color: #064e3b !important; font-weight: 700 !important; }
   .invoice-print-root table { width: 100% !important; min-width: 0 !important; overflow: visible !important; break-inside: auto; page-break-inside: auto; }
   .invoice-print-root thead { display: table-header-group; }
   .invoice-print-root tfoot { display: table-row-group; }
