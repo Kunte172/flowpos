@@ -72,7 +72,7 @@ export default function InvoicePrintDialog({
           </button>)}
         </div>
 
-        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">Trong hộp thoại máy in, kiểm tra lại khổ {paperSize}, tỷ lệ 100% và bỏ chọn “Headers and footers” để không in URL/ngày ở mép giấy.</p>
+        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">Trong hộp thoại máy in, chọn đúng khổ {paperSize}, tỷ lệ 100%, lề “Mặc định”, bật “Background graphics” và bỏ “Headers and footers”. FlowPOS đã chừa vùng an toàn để tránh mất mép nội dung.</p>
 
         <div className="mt-5 flex justify-end gap-3 border-t border-slate-100 pt-4">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600">Hủy</button>
