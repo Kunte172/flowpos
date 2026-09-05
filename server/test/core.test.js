@@ -198,7 +198,7 @@ test("sản phẩm ngừng kinh doanh bị chặn ở POS và giao diện không
   assert.match(posPage, /product\.isForSale !== false/);
   assert.doesNotMatch(posPage, /Giá nhập/);
   assert.doesNotMatch(posPage, /NPP:/);
-  assert.match(posPage, /grid-cols-2/);
+  assert.match(posPage, /auto-fill,minmax\(150px,1fr\)/);
   assert.match(posPage, /showMobileCart/);
   assert.match(posPage, /Xem thêm/);
   assert.match(posPage, /matchesSearchTokens/);
@@ -209,17 +209,28 @@ test("sản phẩm ngừng kinh doanh bị chặn ở POS và giao diện không
   assert.match(posPage, /mobileCartListRef/);
   assert.match(posPage, /scrollCartToEnd/);
   assert.match(posPage, /xl:sticky xl:top-24 xl:flex/);
+  assert.match(posPage, /sidebarOpen \? "lg:left-\[calc\(17rem\+0\.75rem\)\]"/);
+  assert.match(posPage, /closeSidebar\?\.\(\)/);
   const app = await readFile(new URL("../../src/App.jsx", import.meta.url), "utf8");
   assert.match(app, /overflow-x-clip/);
   assert.doesNotMatch(app, /overflow-x-hidden/);
 });
 
-test("menu mobile khóa cuộn nền, ẩn nút cài đặt và PWA vẫn hoạt động", async () => {
+test("sidebar tablet đóng mở đúng, khóa cuộn mobile và cài được PWA", async () => {
   const sidebar = await readFile(new URL("../../src/components/Sidebar.jsx", import.meta.url), "utf8");
+  const topbar = await readFile(new URL("../../src/components/Topbar.jsx", import.meta.url), "utf8");
+  const app = await readFile(new URL("../../src/App.jsx", import.meta.url), "utf8");
+  const pwaInstall = await readFile(new URL("../../src/components/PwaInstallButton.jsx", import.meta.url), "utf8");
   const manifest = JSON.parse(await readFile(new URL("../../public/manifest.webmanifest", import.meta.url), "utf8"));
   const serviceWorker = await readFile(new URL("../../public/sw.js", import.meta.url), "utf8");
-  assert.match(sidebar, /document\.body\.style\.overflow = "hidden"/);
-  assert.doesNotMatch(sidebar, /PwaInstallButton/);
+  assert.match(sidebar, /window\.innerWidth < 1024/);
+  assert.match(sidebar, /PwaInstallButton/);
+  assert.match(sidebar, /z-70/);
+  assert.doesNotMatch(sidebar, /lg:translate-x-0/);
+  assert.match(topbar, /aria-expanded=\{menuOpen\}/);
+  assert.match(app, /menuOpen \? "lg:pl-68" : "lg:pl-0"/);
+  assert.match(pwaInstall, /beforeinstallprompt/);
+  assert.match(pwaInstall, /Cài FlowPOS trên tablet/);
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.icons.some((icon) => icon.sizes === "512x512"), true);
   assert.match(serviceWorker, /url\.pathname\.startsWith\("\/api\/"\)/);

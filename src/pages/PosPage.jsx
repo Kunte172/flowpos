@@ -33,7 +33,7 @@ const ProductGrid = memo(function ProductGrid({ products, query, addToCart }) {
   const visibleProducts = filtered.slice(0, visibleCount);
 
   return <>
-    <div className="mt-3 grid min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 2xl:grid-cols-4">
+    <div className="mt-3 grid min-w-0 grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5 sm:gap-3">
     {visibleProducts.map((product) => <button key={product.id} disabled={product.stock <= 0} onClick={() => addToCart(product)} className="flex min-h-36 min-w-0 w-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition active:scale-[.98] hover:border-blue-200 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-40">
       <div className="flex w-full items-start justify-between gap-2"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600"><ShoppingCart size={17} /></span><span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${product.stock <= product.minStock ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{product.stock > 0 ? `Còn ${product.stock}` : "Hết hàng"}</span></div>
       <p className="mt-3 line-clamp-2 min-h-10 break-words text-[13px] font-extrabold leading-5 text-slate-900 sm:text-sm">{product.name}</p>
@@ -56,7 +56,7 @@ function QuantityControl({ item, draft, error, onInput, onStep }) {
   </div>;
 }
 
-export default function PosPage() {
+export default function PosPage({ sidebarOpen = false, closeSidebar }) {
   const { user } = useAuth();
   const { products, customers, paymentSettings, cart, addToCart, changeQuantity, checkout } = useApp();
   const [query, setQuery] = useState("");
@@ -212,8 +212,8 @@ export default function PosPage() {
         <div className="shrink-0 border-t border-slate-100 bg-white p-5"><div className="flex justify-between text-sm text-slate-500"><span>Tiền hàng</span><span>{money(subtotal)}</span></div>{itemDiscountAmount + discountAmount > 0 && <div className="mt-2 flex justify-between text-sm font-semibold text-emerald-700"><span>Chiết khấu</span><span>-{money(itemDiscountAmount + discountAmount)}</span></div>}<div className="mt-3 flex justify-between text-lg font-extrabold"><span>Khách cần trả</span><span className="text-blue-700">{money(grandTotal)}</span></div>{hasQuantityErrors && <p className="mt-3 text-xs font-bold text-rose-600">Hãy sửa số lượng vượt tồn kho trước khi thanh toán.</p>}<button disabled={!cart.length || hasQuantityErrors} onClick={openDiscountReview} className="mt-5 w-full rounded-xl bg-amber-500 py-3 text-sm font-extrabold text-white shadow-lg shadow-amber-500/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">Thanh toán</button></div>
       </aside>
 
-      <div className="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 xl:hidden">
-        <button type="button" onClick={() => setShowMobileCart(true)} className="flex w-full items-center gap-3 rounded-2xl bg-slate-950 px-4 py-3 text-left text-white shadow-2xl shadow-slate-950/30">
+      <div className={`fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 transition-[left] duration-300 xl:hidden ${sidebarOpen ? "lg:left-[calc(17rem+0.75rem)]" : "lg:left-3"}`}>
+        <button type="button" onClick={() => { closeSidebar?.(); setShowMobileCart(true); }} className="flex w-full items-center gap-3 rounded-2xl bg-slate-950 px-4 py-3 text-left text-white shadow-2xl shadow-slate-950/30">
           <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-blue-600"><ShoppingCart size={19} />{cart.length > 0 && <span className="absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-amber-400 px-1 text-[10px] font-black leading-5 text-slate-950">{cart.length}</span>}</span>
           <span className="min-w-0 flex-1"><span className="block text-xs text-slate-300">Đơn hàng hiện tại</span><strong className="block truncate text-base">{cart.length ? money(grandTotal) : "Chưa chọn sản phẩm"}</strong></span>
           <span className="rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-slate-950">{cart.length ? "Xem giỏ" : "Mở giỏ"}</span>
