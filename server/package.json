@@ -1,6 +1,6 @@
 {
   "name": "flowpos-auth-api",
-  "version": "2.2.3",
+  "version": "2.3.0",
   "engines": {
     "node": ">=20 <25"
   },

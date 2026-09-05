@@ -11,7 +11,13 @@ import { calculateCheckoutTotals } from "../utils/discounts";
 import { buildVietQrUrl } from "../utils/vietqr";
 
 function normalized(value) {
-  return String(value || "").trim().toLocaleLowerCase("vi");
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLocaleLowerCase("vi");
 }
 
 function createRequestKey() {
@@ -22,9 +28,11 @@ function createRequestKey() {
 const ProductGrid = memo(function ProductGrid({ products, query, addToCart }) {
   const deferredQuery = useDeferredValue(query);
   const [visibleCount, setVisibleCount] = useState(40);
-  const filtered = useMemo(() => products.filter((product) =>
-    product.isForSale !== false
-    && `${product.name} ${product.sku}`.toLocaleLowerCase("vi").includes(deferredQuery.toLocaleLowerCase("vi"))), [deferredQuery, products]);
+  const filtered = useMemo(() => {
+    const keyword = normalized(deferredQuery);
+    return products.filter((product) => product.isForSale !== false
+      && normalized(`${product.name} ${product.sku} ${product.category || ""} ${product.unit || ""}`).includes(keyword));
+  }, [deferredQuery, products]);
 
   useEffect(() => { setVisibleCount(40); }, [deferredQuery]);
   const visibleProducts = filtered.slice(0, visibleCount);
@@ -42,6 +50,17 @@ const ProductGrid = memo(function ProductGrid({ products, query, addToCart }) {
   </>;
 });
 
+function QuantityControl({ item, draft, error, onInput, onStep }) {
+  return <div className="min-w-0">
+    <div className={`flex w-fit items-center overflow-hidden rounded-lg border bg-white ${error ? "border-rose-400 ring-2 ring-rose-100" : "border-slate-200"}`}>
+      <button type="button" aria-label="Giảm số lượng" className="grid size-9 place-items-center text-slate-600 hover:bg-slate-100" onClick={() => onStep(item, -1)}><Minus size={14} /></button>
+      <input type="number" inputMode="numeric" min="1" max={item.stock} step="1" aria-label={`Số lượng ${item.name}`} aria-invalid={Boolean(error)} value={draft ?? item.quantity} onFocus={(event) => event.currentTarget.select()} onWheel={(event) => event.currentTarget.blur()} onChange={(event) => onInput(item, event.target.value)} className="h-9 w-14 border-x border-slate-200 bg-white px-1 text-center text-sm font-extrabold outline-none" />
+      <button type="button" aria-label="Tăng số lượng" className="grid size-9 place-items-center text-slate-600 hover:bg-slate-100" onClick={() => onStep(item, 1)}><Plus size={14} /></button>
+    </div>
+    {error && <p role="alert" className="mt-1.5 max-w-48 text-[11px] font-bold leading-4 text-rose-600">{error}</p>}
+  </div>;
+}
+
 export default function PosPage() {
   const { user } = useAuth();
   const { products, customers, paymentSettings, cart, addToCart, changeQuantity, checkout } = useApp();
@@ -56,6 +75,8 @@ export default function PosPage() {
   const [success, setSuccess] = useState(null);
   const [paying, setPaying] = useState(false);
   const [paymentError, setPaymentError] = useState("");
+  const [quantityDrafts, setQuantityDrafts] = useState({});
+  const [quantityErrors, setQuantityErrors] = useState({});
   const [itemDiscounts, setItemDiscounts] = useState({});
   const [discountType, setDiscountType] = useState("NONE");
   const [discountValue, setDiscountValue] = useState(0);
@@ -68,12 +89,13 @@ export default function PosPage() {
   const numericDiscount = Math.max(0, Math.floor(Number(discountValue) || 0));
   const checkoutQrUrl = buildVietQrUrl(paymentSettings, grandTotal, "THANH TOAN FLOWPOS");
   const refreshedQrUrl = checkoutQrUrl ? `${checkoutQrUrl}&refresh=${qrRevision}` : "";
+  const hasQuantityErrors = Object.values(quantityErrors).some(Boolean);
 
   const customerSuggestions = useMemo(() => {
     const keyword = normalized(deferredCustomerQuery);
     if (!keyword) return [];
     return customers
-      .filter((customer) => `${customer.name} ${customer.phone || ""}`.toLocaleLowerCase("vi").includes(keyword))
+      .filter((customer) => normalized(`${customer.name} ${customer.phone || ""}`).includes(keyword))
       .sort((a, b) => {
         const aStarts = normalized(a.name).startsWith(keyword) ? 1 : 0;
         const bStarts = normalized(b.name).startsWith(keyword) ? 1 : 0;
@@ -107,6 +129,8 @@ export default function PosPage() {
       setDiscountType("NONE");
       setItemDiscounts({});
       setPaymentMethod("QR ngân hàng");
+      setQuantityDrafts({});
+      setQuantityErrors({});
       checkoutRequestKey.current = createRequestKey();
       setSuccess(order);
       void announceSaleCompleted(order, user.storeName);
@@ -124,7 +148,33 @@ export default function PosPage() {
     setCustomerSuggestionsOpen(false);
   };
 
+  const updateCartQuantity = (item, rawValue) => {
+    setQuantityDrafts((current) => ({ ...current, [item.id]: rawValue }));
+    const value = Number(rawValue);
+    let error = "";
+    if (!/^\d+$/.test(rawValue) || !Number.isInteger(value) || value < 1) error = "Số lượng phải là số nguyên từ 1 trở lên.";
+    else if (value > item.stock) error = `Chỉ còn ${item.stock} ${item.unit || "sản phẩm"} trong kho.`;
+    setQuantityErrors((current) => ({ ...current, [item.id]: error }));
+    if (!error) {
+      setQuantityDrafts((current) => { const next = { ...current }; delete next[item.id]; return next; });
+      changeQuantity(item.id, value - item.quantity);
+    }
+  };
+
+  const removeCartItem = (item) => {
+    changeQuantity(item.id, -item.quantity);
+    setQuantityDrafts((current) => { const next = { ...current }; delete next[item.id]; return next; });
+    setQuantityErrors((current) => { const next = { ...current }; delete next[item.id]; return next; });
+  };
+
+  const stepCartQuantity = (item, delta) => {
+    const next = item.quantity + delta;
+    if (next < 1) removeCartItem(item);
+    else updateCartQuantity(item, String(next));
+  };
+
   const openDiscountReview = () => {
+    if (hasQuantityErrors) return;
     setItemDiscounts((current) => Object.fromEntries(cart.map((item) => [item.id, current[item.id] || { discountType: "NONE", discountValue: 0 }])));
     setShowMobileCart(false);
     setShowCheckout(false);
@@ -140,8 +190,8 @@ export default function PosPage() {
 
       <aside className="hidden h-fit rounded-2xl border border-slate-200 bg-white shadow-sm xl:sticky xl:top-24 xl:block">
         <div className="flex items-center justify-between border-b border-slate-100 p-5"><div><h2 className="font-extrabold">Đơn hàng hiện tại</h2><p className="text-xs text-slate-500">{cart.length} loại vật tư</p></div><ShoppingCart className="text-blue-600" /></div>
-        <div className="max-h-96 space-y-3 overflow-y-auto p-4">{cart.length === 0 ? <div className="py-14 text-center text-slate-400"><ShoppingCart className="mx-auto mb-3" /><p className="text-sm">Chọn vật tư để bắt đầu bán hàng</p></div> : cart.map((item) => <div key={item.id} className="rounded-xl bg-slate-50 p-3"><div className="flex justify-between gap-3"><div><p className="text-sm font-bold">{item.name}</p><p className="text-xs text-slate-500">{money(item.price)}</p></div><button aria-label={`Xóa ${item.name}`} onClick={() => changeQuantity(item.id, -item.quantity)} className="text-slate-400 hover:text-rose-600"><Trash2 size={16} /></button></div><div className="mt-3 flex items-center justify-between"><div className="flex items-center rounded-lg border border-slate-200 bg-white"><button aria-label="Giảm số lượng" className="p-1.5" onClick={() => changeQuantity(item.id, -1)}><Minus size={14} /></button><span className="w-8 text-center text-sm font-bold">{item.quantity}</span><button aria-label="Tăng số lượng" className="p-1.5" onClick={() => changeQuantity(item.id, 1)}><Plus size={14} /></button></div><strong className="text-sm">{money(item.price * item.quantity)}</strong></div></div>)}</div>
-        <div className="border-t border-slate-100 p-5"><div className="flex justify-between text-sm text-slate-500"><span>Tiền hàng</span><span>{money(subtotal)}</span></div>{itemDiscountAmount + discountAmount > 0 && <div className="mt-2 flex justify-between text-sm font-semibold text-emerald-700"><span>Chiết khấu</span><span>-{money(itemDiscountAmount + discountAmount)}</span></div>}<div className="mt-3 flex justify-between text-lg font-extrabold"><span>Khách cần trả</span><span className="text-blue-700">{money(grandTotal)}</span></div><button disabled={!cart.length} onClick={openDiscountReview} className="mt-5 w-full rounded-xl bg-amber-500 py-3 text-sm font-extrabold text-white shadow-lg shadow-amber-500/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">Thanh toán</button></div>
+        <div className="max-h-96 space-y-3 overflow-y-auto p-4">{cart.length === 0 ? <div className="py-14 text-center text-slate-400"><ShoppingCart className="mx-auto mb-3" /><p className="text-sm">Chọn vật tư để bắt đầu bán hàng</p></div> : cart.map((item) => <div key={item.id} className="rounded-xl bg-slate-50 p-3"><div className="flex justify-between gap-3"><div><p className="text-sm font-bold">{item.name}</p><p className="text-xs text-slate-500">{money(item.price)} · Tồn {item.stock}</p></div><button aria-label={`Xóa ${item.name}`} onClick={() => removeCartItem(item)} className="text-slate-400 hover:text-rose-600"><Trash2 size={16} /></button></div><div className="mt-3 flex items-start justify-between gap-3"><QuantityControl item={item} draft={quantityDrafts[item.id]} error={quantityErrors[item.id]} onInput={updateCartQuantity} onStep={stepCartQuantity} /><strong className="pt-2 text-sm">{money(item.price * item.quantity)}</strong></div></div>)}</div>
+        <div className="border-t border-slate-100 p-5"><div className="flex justify-between text-sm text-slate-500"><span>Tiền hàng</span><span>{money(subtotal)}</span></div>{itemDiscountAmount + discountAmount > 0 && <div className="mt-2 flex justify-between text-sm font-semibold text-emerald-700"><span>Chiết khấu</span><span>-{money(itemDiscountAmount + discountAmount)}</span></div>}<div className="mt-3 flex justify-between text-lg font-extrabold"><span>Khách cần trả</span><span className="text-blue-700">{money(grandTotal)}</span></div>{hasQuantityErrors && <p className="mt-3 text-xs font-bold text-rose-600">Hãy sửa số lượng vượt tồn kho trước khi thanh toán.</p>}<button disabled={!cart.length || hasQuantityErrors} onClick={openDiscountReview} className="mt-5 w-full rounded-xl bg-amber-500 py-3 text-sm font-extrabold text-white shadow-lg shadow-amber-500/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">Thanh toán</button></div>
       </aside>
 
       <div className="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 xl:hidden">
@@ -154,8 +204,8 @@ export default function PosPage() {
 
       <AnimatePresence>{showMobileCart && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-60 flex items-end bg-slate-950/50 xl:hidden" onClick={() => setShowMobileCart(false)}><motion.section initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "tween", duration: .22 }} onClick={(event) => event.stopPropagation()} className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl">
         <header className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4"><div><h2 className="font-extrabold text-slate-950">Đơn hàng hiện tại</h2><p className="text-xs text-slate-500">{cart.length} loại vật tư</p></div><button type="button" aria-label="Đóng giỏ hàng" onClick={() => setShowMobileCart(false)} className="rounded-xl p-2 text-slate-500 hover:bg-slate-100"><X size={20} /></button></header>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">{cart.length === 0 ? <div className="py-14 text-center text-slate-400"><ShoppingCart className="mx-auto mb-3" /><p className="text-sm">Chọn sản phẩm để bắt đầu bán hàng</p></div> : cart.map((item) => <div key={item.id} className="rounded-xl bg-slate-50 p-3"><div className="flex justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-bold">{item.name}</p><p className="text-xs text-slate-500">{money(item.price)}</p></div><button aria-label={`Xóa ${item.name}`} onClick={() => changeQuantity(item.id, -item.quantity)} className="shrink-0 text-slate-400 hover:text-rose-600"><Trash2 size={17} /></button></div><div className="mt-3 flex items-center justify-between"><div className="flex items-center rounded-lg border border-slate-200 bg-white"><button aria-label="Giảm số lượng" className="p-2" onClick={() => changeQuantity(item.id, -1)}><Minus size={15} /></button><span className="w-9 text-center text-sm font-bold">{item.quantity}</span><button aria-label="Tăng số lượng" className="p-2" onClick={() => changeQuantity(item.id, 1)}><Plus size={15} /></button></div><strong className="text-sm">{money(item.price * item.quantity)}</strong></div></div>)}</div>
-        <footer className="shrink-0 border-t border-slate-100 bg-white px-5 py-4"><div className="flex items-center justify-between"><span className="text-sm text-slate-500">Khách cần trả</span><strong className="text-xl text-blue-700">{money(grandTotal)}</strong></div><button type="button" disabled={!cart.length} onClick={openDiscountReview} className="mt-3 w-full rounded-xl bg-amber-500 py-3.5 text-sm font-extrabold text-white disabled:opacity-40">Thanh toán</button></footer>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">{cart.length === 0 ? <div className="py-14 text-center text-slate-400"><ShoppingCart className="mx-auto mb-3" /><p className="text-sm">Chọn sản phẩm để bắt đầu bán hàng</p></div> : cart.map((item) => <div key={item.id} className="rounded-xl bg-slate-50 p-3"><div className="flex justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-bold">{item.name}</p><p className="text-xs text-slate-500">{money(item.price)} · Tồn {item.stock}</p></div><button aria-label={`Xóa ${item.name}`} onClick={() => removeCartItem(item)} className="shrink-0 text-slate-400 hover:text-rose-600"><Trash2 size={17} /></button></div><div className="mt-3 flex items-start justify-between gap-3"><QuantityControl item={item} draft={quantityDrafts[item.id]} error={quantityErrors[item.id]} onInput={updateCartQuantity} onStep={stepCartQuantity} /><strong className="pt-2 text-sm">{money(item.price * item.quantity)}</strong></div></div>)}</div>
+        <footer className="shrink-0 border-t border-slate-100 bg-white px-5 py-4"><div className="flex items-center justify-between"><span className="text-sm text-slate-500">Khách cần trả</span><strong className="text-xl text-blue-700">{money(grandTotal)}</strong></div>{hasQuantityErrors && <p className="mt-2 text-xs font-bold text-rose-600">Hãy sửa số lượng vượt tồn kho trước khi thanh toán.</p>}<button type="button" disabled={!cart.length || hasQuantityErrors} onClick={openDiscountReview} className="mt-3 w-full rounded-xl bg-amber-500 py-3.5 text-sm font-extrabold text-white disabled:opacity-40">Thanh toán</button></footer>
       </motion.section></motion.div>}</AnimatePresence>
 
       <AnimatePresence>{showDiscountReview && <CheckoutDiscountModal cart={cart} itemDiscounts={itemDiscounts} onItemDiscountsChange={setItemDiscounts} discountType={discountType} discountValue={discountValue} onOrderDiscountChange={(type, value) => { setDiscountType(type); setDiscountValue(value); }} onClose={() => setShowDiscountReview(false)} onContinue={() => { setShowDiscountReview(false); setShowCheckout(true); }} />}</AnimatePresence>
