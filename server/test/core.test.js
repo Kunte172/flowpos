@@ -13,6 +13,7 @@ const { publicOrder } = await import("../src/utils/order.js");
 const { LATEST_MIGRATION } = await import("../src/config/database.js");
 const { buildInventorySuggestions, findSupplier } = await import("../../src/utils/inventorySuggestions.js");
 const { vietnameseMoneyWords } = await import("../../src/utils/vietnameseNumber.js");
+const { matchesSearchTokens, normalizeSearch } = await import("../../src/utils/search.js");
 
 test("tính giá nhập và giá bán từ giá niêm yết", () => {
   assert.deepEqual(calculateProductPricing({
@@ -44,6 +45,13 @@ test("tính đồng thời chiết khấu từng mặt hàng và toàn hóa đơ
   assert.equal(result.subtotal, 225_000);
   assert.equal(result.orderDiscountAmount, 22_500);
   assert.equal(result.total, 202_500);
+});
+
+test("tìm sản phẩm tiếng Việt không dấu theo nhiều từ không liền nhau", () => {
+  assert.equal(normalizeSearch("Ống nước Đệ Nhất"), "ong nuoc de nhat");
+  assert.equal(matchesSearchTokens("Ống 90 C1", "ong c1"), true);
+  assert.equal(matchesSearchTokens("Ống nhựa 90 C1", "c1 ong"), true);
+  assert.equal(matchesSearchTokens("Ống 90 C2", "ong c1"), false);
 });
 
 test("gợi ý kho loại trùng và tìm đúng điện thoại nhà phân phối", () => {
@@ -193,8 +201,7 @@ test("sản phẩm ngừng kinh doanh bị chặn ở POS và giao diện không
   assert.match(posPage, /grid-cols-2/);
   assert.match(posPage, /showMobileCart/);
   assert.match(posPage, /Xem thêm/);
-  assert.match(posPage, /normalize\("NFD"\)/);
-  assert.match(posPage, /replace\(\/đ\/gi, "d"\)/);
+  assert.match(posPage, /matchesSearchTokens/);
   assert.match(posPage, /QuantityControl/);
   assert.match(posPage, /aria-invalid/);
   assert.match(posPage, /hasQuantityErrors/);
@@ -202,6 +209,9 @@ test("sản phẩm ngừng kinh doanh bị chặn ở POS và giao diện không
   assert.match(posPage, /mobileCartListRef/);
   assert.match(posPage, /scrollCartToEnd/);
   assert.match(posPage, /xl:sticky xl:top-24 xl:flex/);
+  const app = await readFile(new URL("../../src/App.jsx", import.meta.url), "utf8");
+  assert.match(app, /overflow-x-clip/);
+  assert.doesNotMatch(app, /overflow-x-hidden/);
 });
 
 test("menu mobile khóa cuộn nền, ẩn nút cài đặt và PWA vẫn hoạt động", async () => {

@@ -8,17 +8,8 @@ import { useApp } from "../store/AppContext";
 import { money } from "../utils/format";
 import { announceSaleCompleted } from "../utils/deviceNotifications";
 import { calculateCheckoutTotals } from "../utils/discounts";
+import { matchesSearchTokens, normalizeSearch } from "../utils/search";
 import { buildVietQrUrl } from "../utils/vietqr";
-
-function normalized(value) {
-  return String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLocaleLowerCase("vi");
-}
 
 function createRequestKey() {
   if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
@@ -34,9 +25,8 @@ const ProductGrid = memo(function ProductGrid({ products, query, addToCart }) {
   const deferredQuery = useDeferredValue(query);
   const [visibleCount, setVisibleCount] = useState(40);
   const filtered = useMemo(() => {
-    const keyword = normalized(deferredQuery);
     return products.filter((product) => product.isForSale !== false
-      && normalized(`${product.name} ${product.sku} ${product.category || ""} ${product.unit || ""}`).includes(keyword));
+      && matchesSearchTokens(`${product.name} ${product.sku} ${product.category || ""} ${product.unit || ""}`, deferredQuery));
   }, [deferredQuery, products]);
 
   useEffect(() => { setVisibleCount(40); }, [deferredQuery]);
@@ -115,13 +105,13 @@ export default function PosPage() {
   }, [showMobileCart]);
 
   const customerSuggestions = useMemo(() => {
-    const keyword = normalized(deferredCustomerQuery);
+    const keyword = normalizeSearch(deferredCustomerQuery);
     if (!keyword) return [];
     return customers
-      .filter((customer) => normalized(`${customer.name} ${customer.phone || ""}`).includes(keyword))
+      .filter((customer) => normalizeSearch(`${customer.name} ${customer.phone || ""}`).includes(keyword))
       .sort((a, b) => {
-        const aStarts = normalized(a.name).startsWith(keyword) ? 1 : 0;
-        const bStarts = normalized(b.name).startsWith(keyword) ? 1 : 0;
+        const aStarts = normalizeSearch(a.name).startsWith(keyword) ? 1 : 0;
+        const bStarts = normalizeSearch(b.name).startsWith(keyword) ? 1 : 0;
         return bStarts - aStarts || (b.totalSpent || 0) - (a.totalSpent || 0) || a.name.localeCompare(b.name, "vi");
       })
       .slice(0, 3);
