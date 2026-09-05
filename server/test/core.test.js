@@ -198,6 +198,10 @@ test("sản phẩm ngừng kinh doanh bị chặn ở POS và giao diện không
   assert.match(posPage, /QuantityControl/);
   assert.match(posPage, /aria-invalid/);
   assert.match(posPage, /hasQuantityErrors/);
+  assert.match(posPage, /desktopCartListRef/);
+  assert.match(posPage, /mobileCartListRef/);
+  assert.match(posPage, /scrollCartToEnd/);
+  assert.match(posPage, /xl:sticky xl:top-24 xl:flex/);
 });
 
 test("menu mobile khóa cuộn nền, ẩn nút cài đặt và PWA vẫn hoạt động", async () => {
