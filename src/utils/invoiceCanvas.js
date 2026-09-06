@@ -213,8 +213,8 @@ function drawClosing(context, parsed, invoice, orderQr, startY) {
   parsed.seller.forEach((line, index) => drawWrapped(context, line, MARGIN + half, y + (index * 34), half, 30, { align: "center" }));
 }
 
-function canvasToBlob(canvas) {
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Không tạo được tệp hóa đơn A5.")), "image/png"));
+function canvasToBlob(canvas, type = "image/png", quality) {
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Không tạo được tệp hóa đơn.")), type, quality));
 }
 
 function downloadFiles(files) {
@@ -228,7 +228,68 @@ function downloadFiles(files) {
   }, index * 300));
 }
 
-export async function createA5InvoiceFiles(printPortal, orderId) {
+function asciiBytes(value) {
+  return new TextEncoder().encode(value);
+}
+
+function joinBytes(parts) {
+  const length = parts.reduce((total, part) => total + part.length, 0);
+  const result = new Uint8Array(length);
+  let offset = 0;
+  parts.forEach((part) => { result.set(part, offset); offset += part.length; });
+  return result;
+}
+
+async function makeA4CarrierJpeg(a5Canvas) {
+  const a4 = document.createElement("canvas");
+  a4.width = 2480;
+  a4.height = 3508;
+  const context = a4.getContext("2d", { alpha: false });
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, a4.width, a4.height);
+  const a5Left = Math.round((a4.width - PAGE_WIDTH) / 2);
+  context.drawImage(a5Canvas, a5Left, 0, PAGE_WIDTH, PAGE_HEIGHT);
+  return new Uint8Array(await (await canvasToBlob(a4, "image/jpeg", 0.96)).arrayBuffer());
+}
+
+function buildA4Pdf(jpegs) {
+  const objectCount = 2 + (jpegs.length * 3);
+  const objects = new Array(objectCount + 1);
+  objects[1] = asciiBytes("<< /Type /Catalog /Pages 2 0 R >>");
+  const pageIds = jpegs.map((_, index) => 3 + (index * 3));
+  objects[2] = asciiBytes(`<< /Type /Pages /Count ${jpegs.length} /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] >>`);
+  jpegs.forEach((jpeg, index) => {
+    const pageId = pageIds[index];
+    const contentId = pageId + 1;
+    const imageId = pageId + 2;
+    const commands = "q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n";
+    objects[pageId] = asciiBytes(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`);
+    objects[contentId] = asciiBytes(`<< /Length ${commands.length} >>\nstream\n${commands}endstream`);
+    objects[imageId] = joinBytes([
+      asciiBytes(`<< /Type /XObject /Subtype /Image /Width 2480 /Height 3508 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`),
+      jpeg,
+      asciiBytes("\nendstream"),
+    ]);
+  });
+
+  const parts = [new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52, 10, 37, 226, 227, 207, 211, 10])];
+  const offsets = new Array(objectCount + 1).fill(0);
+  let byteLength = parts[0].length;
+  for (let id = 1; id <= objectCount; id += 1) {
+    offsets[id] = byteLength;
+    const object = joinBytes([asciiBytes(`${id} 0 obj\n`), objects[id], asciiBytes("\nendobj\n")]);
+    parts.push(object);
+    byteLength += object.length;
+  }
+  const xrefOffset = byteLength;
+  const xref = [`xref\n0 ${objectCount + 1}\n`, "0000000000 65535 f \n"];
+  for (let id = 1; id <= objectCount; id += 1) xref.push(`${String(offsets[id]).padStart(10, "0")} 00000 n \n`);
+  xref.push(`trailer\n<< /Size ${objectCount + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+  parts.push(asciiBytes(xref.join("")));
+  return new Blob(parts, { type: "application/pdf" });
+}
+
+export async function createA4CarrierPdf(printPortal, orderId) {
   const invoice = printPortal?.querySelector(".invoice-document");
   if (!invoice) throw new Error("Không tìm thấy nội dung hóa đơn để xuất A5.");
   const [generalQr, orderQr] = await Promise.all([
@@ -250,17 +311,13 @@ export async function createA5InvoiceFiles(printPortal, orderId) {
   y = drawTotalRow(page.context, parsed.total, y) + 24;
   drawClosing(page.context, parsed, invoice, orderQr, y);
   const safeOrderId = String(orderId || "hoa-don").replace(/[^a-z0-9_-]+/gi, "-");
-  const files = [];
-  for (let index = 0; index < pages.length; index += 1) {
-    const suffix = pages.length > 1 ? `-trang-${index + 1}` : "";
-    files.push(new File([await canvasToBlob(pages[index].canvas)], `hoa-don-${safeOrderId}-A5${suffix}.png`, { type: "image/png" }));
-  }
-  return files;
+  const jpegs = await Promise.all(pages.map((item) => makeA4CarrierJpeg(item.canvas)));
+  return new File([buildA4Pdf(jpegs)], `hoa-don-${safeOrderId}-A5-tren-A4.pdf`, { type: "application/pdf" });
 }
 
 export async function shareA5Invoice(printPortal, orderId) {
-  const files = await createA5InvoiceFiles(printPortal, orderId);
-  const shareData = { files, title: `Hóa đơn ${orderId} khổ A5`, text: "Mở bằng Canon PRINT và chọn Output Size A5." };
+  const files = [await createA4CarrierPdf(printPortal, orderId)];
+  const shareData = { files, title: `Hóa đơn ${orderId}: A5 trên trang A4`, text: "Mở bằng Canon PRINT, chọn Output Size A4 và nạp giấy A5 căn giữa khay." };
   if (navigator.share && navigator.canShare?.({ files })) { await navigator.share(shareData); return "shared"; }
   downloadFiles(files);
   return "downloaded";

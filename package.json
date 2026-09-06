@@ -1,7 +1,7 @@
 {
   "name": "flowpos-react18-guide",
   "private": true,
-  "version": "2.6.1",
+  "version": "2.6.2",
   "engines": {
     "node": ">=20 <25"
   },
