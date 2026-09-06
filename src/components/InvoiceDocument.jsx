@@ -74,10 +74,10 @@ export default function InvoiceDocument({
       <thead><tr><th>TT</th><th>Tên hàng</th><th>ĐVT</th><th>S.lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
       <tbody>{order.items?.map((item, index) => <tr key={`${order.id}-${item.id}-${index}`}>
         <td className="invoice-number">{index + 1}</td>
-        <td>{item.name}{item.discountAmount > 0 && <small className="invoice-line-discount">CK {item.discountType === "PERCENT" ? `${item.discountValue}%` : money(item.discountAmount)}</small>}</td>
+        <td>{item.name}</td>
         <td className="invoice-center">{item.unit || "—"}</td>
         <td className="invoice-number">{quantity(item.quantity)}</td>
-        <td className="invoice-number">{money(item.price)}</td>
+        <td className="invoice-number">{money(item.price)}{item.discountAmount > 0 && <small className="invoice-line-discount">CK {item.discountType === "PERCENT" ? `${item.discountValue}%` : money(item.discountAmount)}</small>}</td>
         <td className="invoice-number invoice-strong">{money(item.subtotal ?? item.price * item.quantity)}</td>
       </tr>)}</tbody>
       <tfoot>

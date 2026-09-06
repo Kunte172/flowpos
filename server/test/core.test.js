@@ -196,6 +196,8 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.equal((printDialog.match(/\.print\(\)/g) || []).length, 1);
   assert.match(invoiceImage, /const PAGE_WIDTH = 1748/);
   assert.match(invoiceImage, /const PAGE_HEIGHT = 2480/);
+  assert.match(invoiceImage, /const SIDE_MARGIN = 59/);
+  assert.match(invoiceImage, /const TOP_MARGIN = 83/);
   assert.doesNotMatch(invoiceImage, /foreignObject/);
   assert.match(invoiceImage, /loadSafeImage/);
   assert.match(invoiceImage, /navigator\.share/);
@@ -206,8 +208,10 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(invoiceImage, /a4\.width = 2480/);
   assert.match(invoiceImage, /a4\.height = 3508/);
   assert.match(invoiceImage, /application\/pdf/);
-  assert.match(invoiceImage, /setFont\(context, 54, 900\)/);
-  assert.match(invoiceImage, /Math\.max\(78,/);
+  assert.match(invoiceImage, /setFont\(context, 72, 900\)/);
+  assert.match(invoiceImage, /row\.discount \? 128 : 108/);
+  assert.match(invoiceImage, /drawPriceCell/);
+  assert.match(invoice, /money\(item\.price\)\}\{item\.discountAmount > 0/);
   assert.match(invoiceImage, /"image\/jpeg", 1/);
   assert.match(vietQr, /qr_only\.png/);
   assert.match(printCss, /@page flowpos-a4 \{ size: A4 portrait; margin: 12mm; \}/);
@@ -215,6 +219,7 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(printCss, /body > #flowpos-print-portal/);
   assert.match(printCss, /position: static !important/);
   assert.match(printCss, /font-family: Arial, Helvetica, sans-serif/);
+  assert.match(printCss, /padding: 7mm 5mm/);
   assert.match(printCss, /width: 22mm; height: 22mm/);
   assert.match(printCss, /opacity: 1 !important/);
   assert.match(printCss, /background: #fed7aa !important/);
