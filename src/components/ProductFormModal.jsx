@@ -10,12 +10,12 @@ const EMPTY_PRODUCT = {
   supplierName: "",
   supplierPhone: "",
   listPrice: "",
-  purchaseDiscountPercent: 0,
-  purchasePrice: 0,
-  saleDiscountPercent: 0,
-  price: 0,
-  stock: 0,
-  minStock: 0,
+  purchaseDiscountPercent: "",
+  purchasePrice: "",
+  saleDiscountPercent: null,
+  price: "",
+  stock: "",
+  minStock: "",
   isForSale: true,
 };
 
@@ -25,6 +25,10 @@ export default function ProductFormModal({ product, suggestions, onClose, onSave
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const storedSaleDiscount = product?.saleDiscountPercent || 0;
+    const calculatedStoredSalePrice = product?.listPrice
+      ? Math.round(product.listPrice * (1 - storedSaleDiscount / 100))
+      : null;
     setForm(product ? {
       sku: product.sku,
       name: product.name,
@@ -35,7 +39,7 @@ export default function ProductFormModal({ product, suggestions, onClose, onSave
       listPrice: product.listPrice || "",
       purchaseDiscountPercent: product.purchaseDiscountPercent || 0,
       purchasePrice: product.purchasePrice || 0,
-      saleDiscountPercent: product.saleDiscountPercent || 0,
+      saleDiscountPercent: calculatedStoredSalePrice === product.price ? storedSaleDiscount : null,
       price: product.price,
       stock: product.stock,
       minStock: product.minStock,
@@ -46,6 +50,7 @@ export default function ProductFormModal({ product, suggestions, onClose, onSave
   const change = (field, value) => setForm((current) => ({ ...current, [field]: value }));
   const calculated = calculateProductPricing(form);
   const usesListPrice = Number(form.listPrice) > 0;
+  const usesSaleDiscount = usesListPrice && form.saleDiscountPercent !== null;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -63,7 +68,7 @@ export default function ProductFormModal({ product, suggestions, onClose, onSave
         listPrice: usesListPrice ? Number(form.listPrice) : null,
         purchaseDiscountPercent: usesListPrice ? Number(form.purchaseDiscountPercent) : 0,
         purchasePrice: calculated.purchasePrice,
-        saleDiscountPercent: usesListPrice ? Number(form.saleDiscountPercent) : 0,
+        saleDiscountPercent: usesSaleDiscount ? Number(form.saleDiscountPercent) : null,
         price: calculated.price,
         stock: Number(form.stock),
         minStock: Number(form.minStock),
@@ -94,12 +99,13 @@ export default function ProductFormModal({ product, suggestions, onClose, onSave
           <label className="text-sm font-semibold text-slate-700">Nhóm sản phẩm<input list="product-category-suggestions" required minLength={2} maxLength={80} value={form.category} onChange={(e) => change("category", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" placeholder="Chọn hoặc nhập nhóm mới" /></label>
           <label className="text-sm font-semibold text-slate-700">Đơn vị<input list="product-unit-suggestions" required maxLength={30} value={form.unit} onChange={(e) => change("unit", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" placeholder="Chọn hoặc nhập đơn vị mới" /></label>
           <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Giá niêm yết <span className="font-normal text-slate-400">(không bắt buộc)</span><input type="number" min="1" max="2000000000" step="1" value={form.listPrice} onChange={(e) => change("listPrice", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" placeholder="Để trống nếu nhập giá nhập/bán trực tiếp" /></label>
-          <label className="text-sm font-semibold text-slate-700">Chiết khấu giá nhập (%)<input disabled={!usesListPrice} required={usesListPrice} type="number" min="0" max="100" step="0.01" value={form.purchaseDiscountPercent} onChange={(e) => change("purchaseDiscountPercent", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 disabled:bg-slate-100" /></label>
-          <label className="text-sm font-semibold text-slate-700">Giá nhập<input required type="number" min="0" max="2000000000" step="1" readOnly={usesListPrice} value={usesListPrice ? calculated.purchasePrice : form.purchasePrice} onChange={(e) => change("purchasePrice", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 read-only:bg-emerald-50" /></label>
-          <label className="text-sm font-semibold text-slate-700">Chiết khấu giá bán (%)<input disabled={!usesListPrice} required={usesListPrice} type="number" min="0" max="100" step="0.01" value={form.saleDiscountPercent} onChange={(e) => change("saleDiscountPercent", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 disabled:bg-slate-100" /></label>
-          <label className="text-sm font-semibold text-slate-700">Giá bán<input required type="number" min="0" max="2000000000" step="1" readOnly={usesListPrice} value={usesListPrice ? calculated.price : form.price} onChange={(e) => change("price", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 read-only:bg-blue-50" /></label>
-          <label className="text-sm font-semibold text-slate-700">Tồn kho<input required type="number" min="0" max="10000000" step="1" value={form.stock} onChange={(e) => change("stock", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" /></label>
-          <label className="text-sm font-semibold text-slate-700">Tồn tối thiểu<input required type="number" min="0" max="10000000" step="1" value={form.minStock} onChange={(e) => change("minStock", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" /></label>
+          <label className="text-sm font-semibold text-slate-700">Chiết khấu giá nhập (%)<input disabled={!usesListPrice} required={usesListPrice} type="number" min="0" max="100" step="0.01" value={form.purchaseDiscountPercent} onChange={(e) => change("purchaseDiscountPercent", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 disabled:bg-slate-100" placeholder="0" /></label>
+          <label className="text-sm font-semibold text-slate-700">Giá nhập<input required type="number" min="0" max="2000000000" step="1" readOnly={usesListPrice} value={usesListPrice ? calculated.purchasePrice : form.purchasePrice} onChange={(e) => change("purchasePrice", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 read-only:bg-emerald-50" placeholder="0" /></label>
+          <label className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-700 sm:col-span-2"><span className="flex items-center gap-3"><input type="checkbox" disabled={!usesListPrice} checked={usesSaleDiscount} onChange={(event) => change("saleDiscountPercent", event.target.checked ? "" : null)} className="size-5 rounded border-slate-300 text-blue-600 disabled:opacity-40" /><span><strong className="block text-slate-900">Tính giá bán theo giá niêm yết</strong><span className="text-xs font-normal text-slate-500">Tắt lựa chọn này để nhập giá bán thủ công, độc lập với chiết khấu giá nhập.</span></span></span></label>
+          <label className="text-sm font-semibold text-slate-700">Chiết khấu giá bán (%)<input disabled={!usesSaleDiscount} required={usesSaleDiscount} type="number" min="0" max="100" step="0.01" value={form.saleDiscountPercent ?? ""} onChange={(e) => change("saleDiscountPercent", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 disabled:bg-slate-100" placeholder="0" /></label>
+          <label className="text-sm font-semibold text-slate-700">Giá bán<input required type="number" min="0" max="2000000000" step="1" readOnly={usesSaleDiscount} value={usesSaleDiscount ? calculated.price : form.price} onChange={(e) => change("price", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 read-only:bg-blue-50" placeholder="0" /></label>
+          <label className="text-sm font-semibold text-slate-700">Tồn kho<input required type="number" min="0" max="10000000" step="1" value={form.stock} onChange={(e) => change("stock", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" placeholder="0" /></label>
+          <label className="text-sm font-semibold text-slate-700">Tồn tối thiểu<input required type="number" min="0" max="10000000" step="1" value={form.minStock} onChange={(e) => change("minStock", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3" placeholder="0" /></label>
           <label className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm font-semibold text-slate-700 sm:col-span-2"><span className="flex items-start gap-3"><input type="checkbox" checked={form.isForSale} onChange={(event) => change("isForSale", event.target.checked)} className="mt-0.5 size-5 rounded border-slate-300 text-blue-600" /><span><span className="block font-extrabold text-slate-900">Đang kinh doanh</span><span className="mt-1 block text-xs font-normal text-slate-500">Bỏ chọn để ngừng bán. Sản phẩm vẫn được giữ trong kho, báo cáo và lịch sử hóa đơn nhưng sẽ ẩn khỏi màn hình Bán hàng.</span></span></span></label>
         </div>
 

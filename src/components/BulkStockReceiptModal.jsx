@@ -1,11 +1,13 @@
-import { Boxes, ChevronDown, ChevronUp, Loader2, Minus, PackagePlus, Plus, Search, Trash2, X } from "lucide-react";
+import { Boxes, ChevronDown, ChevronUp, Loader2, Minus, PackagePlus, Plus, Trash2, X } from "lucide-react";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { money } from "../utils/format";
 import { calculateProductPricing } from "../utils/pricing";
 import { buildInventorySuggestions } from "../utils/inventorySuggestions";
+import { matchesSearchTokens } from "../utils/search";
+import SearchField from "./SearchField";
 
 let sequence = 0;
-const blankProduct = { sku: "", name: "", category: "", unit: "cái", supplierName: "", supplierPhone: "", listPrice: "", purchaseDiscountPercent: 0, purchasePrice: 0, saleDiscountPercent: 0, price: 0, minStock: 0 };
+const blankProduct = { sku: "", name: "", category: "", unit: "cái", supplierName: "", supplierPhone: "", listPrice: "", purchaseDiscountPercent: "", purchasePrice: "", saleDiscountPercent: null, price: "", minStock: "" };
 
 function createRequestKey() {
   if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
@@ -14,6 +16,10 @@ function createRequestKey() {
 
 function lineFromProduct(product) {
   sequence += 1;
+  const storedSaleDiscount = product.saleDiscountPercent || 0;
+  const calculatedStoredSalePrice = product.listPrice
+    ? Math.round(product.listPrice * (1 - storedSaleDiscount / 100))
+    : null;
   return {
     rowId: `receipt-${sequence}`,
     productId: product.id || "",
@@ -26,7 +32,7 @@ function lineFromProduct(product) {
     listPrice: product.listPrice || "",
     purchaseDiscountPercent: product.purchaseDiscountPercent || 0,
     purchasePrice: product.purchasePrice || 0,
-    saleDiscountPercent: product.saleDiscountPercent || 0,
+    saleDiscountPercent: calculatedStoredSalePrice === product.price ? storedSaleDiscount : null,
     price: product.price || 0,
     minStock: product.minStock || 0,
     quantity: 1,
@@ -61,6 +67,7 @@ function ReceiptPanel({ mobileView, lines, expandedRows, note, saving, onNoteCha
       <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3">
         {lines.map((line) => {
           const usesList = Number(line.listPrice) > 0;
+          const usesSaleDiscount = usesList && line.saleDiscountPercent !== null;
           const calculated = calculateProductPricing(line);
           const expanded = expandedRows.includes(line.rowId);
           return (
@@ -92,9 +99,10 @@ function ReceiptPanel({ mobileView, lines, expandedRows, note, saving, onNoteCha
               {expanded && <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">
                 <label className="col-span-2 text-[11px] font-bold text-slate-500">Giá niêm yết <span className="font-normal text-slate-400">(không bắt buộc)</span><input type="number" min="0" value={line.listPrice} onChange={(event) => onUpdate(line.rowId, "listPrice", event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" /></label>
                 <label className="text-[11px] font-bold text-slate-500">CK nhập %<input disabled={!usesList} type="number" min="0" max="100" step="0.01" value={line.purchaseDiscountPercent} onChange={(event) => onUpdate(line.rowId, "purchaseDiscountPercent", event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm disabled:bg-slate-100" /></label>
-                <label className="text-[11px] font-bold text-slate-500">CK bán %<input disabled={!usesList} type="number" min="0" max="100" step="0.01" value={line.saleDiscountPercent} onChange={(event) => onUpdate(line.rowId, "saleDiscountPercent", event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm disabled:bg-slate-100" /></label>
-                <label className="text-[11px] font-bold text-slate-500">Giá nhập<input readOnly={usesList} type="number" min="0" value={usesList ? calculated.purchasePrice : line.purchasePrice} onChange={(event) => onUpdate(line.rowId, "purchasePrice", event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm read-only:bg-emerald-50" /></label>
-                <label className="text-[11px] font-bold text-slate-500">Giá bán<input readOnly={usesList} type="number" min="0" value={usesList ? calculated.price : line.price} onChange={(event) => onUpdate(line.rowId, "price", event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm read-only:bg-blue-50" /></label>
+                <label className="col-span-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] font-bold text-slate-600"><input type="checkbox" disabled={!usesList} checked={usesSaleDiscount} onChange={(event) => onUpdate(line.rowId, "saleDiscountPercent", event.target.checked ? "" : null)} className="size-4 disabled:opacity-40" /> Tính giá bán theo giá niêm yết</label>
+                <label className="text-[11px] font-bold text-slate-500">CK bán %<input disabled={!usesSaleDiscount} type="number" min="0" max="100" step="0.01" value={line.saleDiscountPercent ?? ""} onChange={(event) => onUpdate(line.rowId, "saleDiscountPercent", event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm disabled:bg-slate-100" placeholder="0" /></label>
+                <label className="text-[11px] font-bold text-slate-500">Giá nhập<input readOnly={usesList} type="number" min="0" value={usesList ? calculated.purchasePrice : line.purchasePrice} onChange={(event) => onUpdate(line.rowId, "purchasePrice", event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm read-only:bg-emerald-50" placeholder="0" /></label>
+                <label className="text-[11px] font-bold text-slate-500">Giá bán<input readOnly={usesSaleDiscount} type="number" min="0" value={usesSaleDiscount ? calculated.price : line.price} onChange={(event) => onUpdate(line.rowId, "price", event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm read-only:bg-blue-50" placeholder="0" /></label>
                 {!line.productId && <label className="col-span-2 text-[11px] font-bold text-slate-500">Tồn tối thiểu<input type="number" min="0" value={line.minStock} onChange={(event) => onUpdate(line.rowId, "minStock", event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" /></label>}
               </div>}
             </article>
@@ -130,7 +138,7 @@ export default function BulkStockReceiptModal({ products, onClose, onSave }) {
     return () => { document.body.style.overflow = previousOverflow; };
   }, []);
 
-  const filtered = useMemo(() => products.filter((product) => `${product.sku} ${product.name} ${product.category}`.toLocaleLowerCase("vi").includes(deferredQuery.toLocaleLowerCase("vi"))), [products, deferredQuery]);
+  const filtered = useMemo(() => products.filter((product) => matchesSearchTokens(`${product.sku} ${product.name} ${product.category || ""} ${product.unit || ""}`, deferredQuery)), [products, deferredQuery]);
 
   const addExisting = useCallback((product) => setLines((current) => {
     const found = current.find((line) => line.productId === product.id);
@@ -180,7 +188,7 @@ export default function BulkStockReceiptModal({ products, onClose, onSave }) {
             listPrice: Number(line.listPrice) > 0 ? Number(line.listPrice) : null,
             purchaseDiscountPercent: Number(line.listPrice) > 0 ? Number(line.purchaseDiscountPercent) : 0,
             purchasePrice: calculated.purchasePrice,
-            saleDiscountPercent: Number(line.listPrice) > 0 ? Number(line.saleDiscountPercent) : 0,
+            saleDiscountPercent: Number(line.listPrice) > 0 && line.saleDiscountPercent !== null ? Number(line.saleDiscountPercent) : null,
             price: calculated.price,
             minStock: Number(line.minStock),
             quantity: Number(line.quantity),
@@ -207,7 +215,7 @@ export default function BulkStockReceiptModal({ products, onClose, onSave }) {
 
       <div className="grid min-h-0 flex-1 lg:grid-cols-[1fr_470px] [&>aside]:hidden">
         <section className={`${mobileView === "products" ? "block" : "hidden"} min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5 lg:block`}>
-          <div className="flex flex-col gap-2 sm:flex-row"><label className="relative flex-1"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm" placeholder="Tìm SKU, tên hoặc nhóm hàng..." /></label><button onClick={() => setShowNew((current) => !current)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white"><Plus size={17} /> Hàng mới</button></div>
+          <div className="flex flex-col gap-2 sm:flex-row"><SearchField value={query} onChange={setQuery} ariaLabel="Tìm hàng nhập kho" placeholder="Tìm SKU, tên hoặc nhóm hàng..." className="flex-1" inputClassName="h-11" /><button onClick={() => setShowNew((current) => !current)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white"><Plus size={17} /> Hàng mới</button></div>
 
           {showNew && <div className="mt-4 rounded-2xl border border-blue-200 bg-blue-50 p-4"><div className="flex items-center justify-between"><strong className="text-sm text-blue-900">Tạo hàng mới</strong><button onClick={() => setShowNew(false)} className="text-blue-500"><X size={17} /></button></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><input value={draft.sku} onChange={(event) => setDraft((current) => ({ ...current, sku: event.target.value }))} className="h-11 rounded-xl border border-blue-200 px-3 text-sm uppercase" placeholder="SKU*" /><input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} className="h-11 rounded-xl border border-blue-200 px-3 text-sm" placeholder="Tên sản phẩm*" /><input list="receipt-category-suggestions" value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))} className="h-11 rounded-xl border border-blue-200 px-3 text-sm" placeholder="Chọn hoặc nhập nhóm hàng*" /><input list="receipt-unit-suggestions" value={draft.unit} onChange={(event) => setDraft((current) => ({ ...current, unit: event.target.value }))} className="h-11 rounded-xl border border-blue-200 px-3 text-sm" placeholder="Chọn hoặc nhập đơn vị" /></div><button onClick={addNew} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white sm:w-auto"><Plus size={16} /> Thêm vào phiếu nhập</button></div>}
 

@@ -1,4 +1,4 @@
-import { Eye, EyeOff, FileBadge2, FilePlus2, FileText, Filter, Printer, QrCode, ReceiptText, RefreshCw, Search, Settings, Trash2 } from "lucide-react";
+import { Eye, EyeOff, FileBadge2, FilePlus2, FileText, Filter, Printer, QrCode, ReceiptText, RefreshCw, Settings, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
@@ -6,9 +6,11 @@ import VietQrSettingsModal from "../components/VietQrSettingsModal";
 import EInvoiceDraftModal from "../components/EInvoiceDraftModal";
 import InvoiceDocument from "../components/InvoiceDocument";
 import InvoicePrintDialog from "../components/InvoicePrintDialog";
+import SearchField from "../components/SearchField";
 import { useApp } from "../store/AppContext";
 import { money, shortDate } from "../utils/format";
 import { buildVietQrUrl } from "../utils/vietqr";
+import { matchesSearchTokens } from "../utils/search";
 
 const statuses = ["Đang xử lý", "Đang giao", "Đã thanh toán", "Đã hủy"];
 
@@ -33,7 +35,7 @@ export default function InvoicesPage({ navigate }) {
 
   const filtered = useMemo(() => orders.filter((order) =>
     (filter === "Tất cả" || order.status === filter)
-    && `${order.id} ${order.customer}`.toLocaleLowerCase("vi").includes(query.toLocaleLowerCase("vi"))), [filter, orders, query]);
+    && matchesSearchTokens(`${order.id} ${order.customer || ""} ${order.payment || ""} ${order.status || ""}`, query)), [filter, orders, query]);
   const pageSize = 20;
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pagedOrders = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -74,7 +76,7 @@ export default function InvoicesPage({ navigate }) {
 
     <div className="grid gap-5 xl:grid-cols-[340px_1fr]">
       <aside className="print-hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 p-4"><p className="font-extrabold text-slate-900">Danh sách đơn hàng</p><p className="mt-1 text-xs text-slate-500">{filtered.length}/{orders.length} đơn đang hiển thị</p><label className="relative mt-3 block"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm" placeholder="Mã đơn hoặc khách hàng" /></label><label className="relative mt-2 block"><Filter size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><select value={filter} onChange={(event) => setFilter(event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm"><option>Tất cả</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label></div>
+        <div className="border-b border-slate-100 p-4"><p className="font-extrabold text-slate-900">Danh sách đơn hàng</p><p className="mt-1 text-xs text-slate-500">{filtered.length}/{orders.length} đơn đang hiển thị</p><SearchField value={query} onChange={setQuery} ariaLabel="Tìm hóa đơn" placeholder="Mã đơn hoặc khách hàng" className="mt-3" /><label className="relative mt-2 block"><Filter size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><select value={filter} onChange={(event) => setFilter(event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm"><option>Tất cả</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label></div>
         <div className="max-h-[70vh] overflow-y-auto p-2">
           {pagedOrders.map((order) => <button key={order.id} onClick={() => setSelectedId(order.id)} className={`mb-2 flex w-full items-start gap-3 rounded-xl p-3 text-left transition ${selected?.id === order.id ? "bg-blue-50 ring-1 ring-blue-200" : "hover:bg-slate-50"}`}><span className={`grid size-9 shrink-0 place-items-center rounded-lg ${selected?.id === order.id ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500"}`}><ReceiptText size={17} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold text-slate-800">{order.id}</span><span className="mt-1 block truncate text-xs text-slate-500">{order.customer} · {shortDate(order.createdAt)}</span><span className="mt-1 block text-sm font-bold text-blue-700">{money(order.total)}</span></span><Eye size={16} className="mt-1 shrink-0 text-slate-400" /></button>)}
           {!filtered.length && <div className="py-12 text-center text-sm text-slate-500"><FileText className="mx-auto mb-3 text-slate-300" />Không có đơn hàng phù hợp.</div>}

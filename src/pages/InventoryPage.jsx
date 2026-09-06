@@ -1,14 +1,16 @@
-import { AlertTriangle, Boxes, Eye, PackagePlus, Pencil, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, Boxes, Eye, PackagePlus, Pencil, Trash2 } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import ProductExcelTools from "../components/ProductExcelTools";
 import ProductFormModal from "../components/ProductFormModal";
 import BulkStockReceiptModal from "../components/BulkStockReceiptModal";
 import ProductDetailsModal from "../components/ProductDetailsModal";
+import SearchField from "../components/SearchField";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
 import { useApp } from "../store/AppContext";
 import { money } from "../utils/format";
 import { buildInventorySuggestions } from "../utils/inventorySuggestions";
+import { matchesSearchTokens } from "../utils/search";
 
 export default function InventoryPage() {
   const {
@@ -32,7 +34,7 @@ export default function InventoryPage() {
 
   const filtered = useMemo(() => products.filter((product) =>
     (!onlyLow || product.stock <= product.minStock)
-    && `${product.name} ${product.sku} ${product.category}`.toLowerCase().includes(deferredQuery.toLowerCase())), [onlyLow, products, deferredQuery]);
+    && matchesSearchTokens(`${product.name} ${product.sku} ${product.category || ""} ${product.unit || ""}`, deferredQuery)), [onlyLow, products, deferredQuery]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pagedProducts = filtered.slice((page - 1) * pageSize, page * pageSize);
 
@@ -89,7 +91,7 @@ export default function InventoryPage() {
       <ProductExcelTools products={products} canManage={canManageProducts} onImport={importProducts} />
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center gap-2 border-b border-slate-100 p-3"><label aria-label="Tìm vật tư" className="relative block min-w-0 flex-1"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input aria-label="Tìm vật tư" value={query} onChange={(e) => setQuery(e.target.value)} className="h-10 w-full rounded-xl border border-slate-200 pl-10 pr-3 text-sm" /></label><select aria-label="Số sản phẩm mỗi trang" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-slate-600"><option value="20">20/trang</option><option value="50">50/trang</option><option value="100">100/trang</option></select></div>
+        <div className="flex items-center gap-2 border-b border-slate-100 p-3"><SearchField value={query} onChange={setQuery} ariaLabel="Tìm vật tư" className="flex-1" /><select aria-label="Số sản phẩm mỗi trang" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-slate-600"><option value="20">20/trang</option><option value="50">50/trang</option><option value="100">100/trang</option></select></div>
         <div className="space-y-3 p-3 md:hidden">
           {pagedProducts.map((product) => {
             const low = product.stock <= product.minStock;

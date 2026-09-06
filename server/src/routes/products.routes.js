@@ -19,7 +19,7 @@ const productSchema = z.object({
   listPrice: z.union([z.coerce.number().int().min(1).max(2_000_000_000), z.null()]).optional().default(null),
   purchaseDiscountPercent: z.coerce.number().min(0).max(100).optional().default(0),
   purchasePrice: z.coerce.number().int().min(0).max(2_000_000_000),
-  saleDiscountPercent: z.coerce.number().min(0).max(100).optional().default(0),
+  saleDiscountPercent: z.union([z.null(), z.coerce.number().min(0).max(100)]).optional().default(null),
   price: z.coerce.number().int().min(0).max(2_000_000_000),
   stock: z.coerce.number().int().min(0).max(10_000_000),
   unit: z.string().trim().min(1).max(30),

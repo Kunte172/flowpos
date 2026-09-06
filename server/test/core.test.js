@@ -27,6 +27,18 @@ test("tính giá nhập và giá bán từ giá niêm yết", () => {
     saleDiscountPercent: 16,
     price: 42_000,
   });
+  assert.deepEqual(calculateProductPricing({
+    listPrice: 50_000,
+    purchaseDiscountPercent: 40,
+    saleDiscountPercent: null,
+    price: 45_000,
+  }), {
+    listPrice: 50_000,
+    purchaseDiscountPercent: 40,
+    purchasePrice: 30_000,
+    saleDiscountPercent: 0,
+    price: 45_000,
+  });
 });
 
 test("tính chiết khấu đơn theo phần trăm và số tiền", () => {
@@ -227,8 +239,9 @@ test("sản phẩm ngừng kinh doanh bị chặn ở POS và giao diện không
   assert.match(posPage, /desktopCartListRef/);
   assert.match(posPage, /mobileCartListRef/);
   assert.match(posPage, /scrollCartToEnd/);
-  assert.match(posPage, /xl:sticky xl:top-24 xl:flex/);
-  assert.match(posPage, /sidebarOpen \? "lg:left-\[calc\(17rem\+0\.75rem\)\]"/);
+  assert.match(posPage, /md:sticky md:top-20 md:flex/);
+  assert.match(posPage, /md:grid-cols-\[minmax\(0,1fr\)_340px\]/);
+  assert.match(posPage, /md:hidden/);
   assert.match(posPage, /closeSidebar\?\.\(\)/);
   const app = await readFile(new URL("../../src/App.jsx", import.meta.url), "utf8");
   assert.match(app, /overflow-x-clip/);
@@ -249,10 +262,41 @@ test("sidebar tablet đóng mở đúng, khóa cuộn mobile và topbar tối gi
   assert.doesNotMatch(topbar, /Tìm đơn hàng, vật tư/);
   assert.doesNotMatch(topbar, /<Search/);
   assert.match(app, /menuOpen \? "lg:pl-68" : "lg:pl-0"/);
+  assert.match(app, /max-width: 1366px/);
+  assert.match(app, /onPointerDownCapture/);
+  assert.match(sidebar, /onChange\(item\.id\); onClose\(\)/);
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.icons.some((icon) => icon.sizes === "512x512"), true);
   assert.match(serviceWorker, /url\.pathname\.startsWith\("\/api\/"\)/);
   assert.match(serviceWorker, /notificationclick/);
+});
+
+test("tất cả tìm kiếm dùng tiếng Việt không dấu và có nút xóa", async () => {
+  const searchField = await readFile(new URL("../../src/components/SearchField.jsx", import.meta.url), "utf8");
+  const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
+  const customers = await readFile(new URL("../../src/pages/CustomersPage.jsx", import.meta.url), "utf8");
+  const invoices = await readFile(new URL("../../src/pages/InvoicesPage.jsx", import.meta.url), "utf8");
+  const stockReceipt = await readFile(new URL("../../src/components/BulkStockReceiptModal.jsx", import.meta.url), "utf8");
+  assert.match(searchField, /title="Xóa tìm kiếm"/);
+  assert.match(searchField, /onChange\(""\)/);
+  for (const source of [inventory, customers, invoices, stockReceipt]) {
+    assert.match(source, /SearchField/);
+    assert.match(source, /matchesSearchTokens/);
+  }
+});
+
+test("thêm hàng để trống số và cho nhập giá bán độc lập", async () => {
+  const productForm = await readFile(new URL("../../src/components/ProductFormModal.jsx", import.meta.url), "utf8");
+  const productRoutes = await readFile(new URL("../src/routes/products.routes.js", import.meta.url), "utf8");
+  const stockRoutes = await readFile(new URL("../src/routes/stock-receipts.routes.js", import.meta.url), "utf8");
+  assert.match(productForm, /purchasePrice: ""/);
+  assert.match(productForm, /price: ""/);
+  assert.match(productForm, /stock: ""/);
+  assert.match(productForm, /minStock: ""/);
+  assert.match(productForm, /Tính giá bán theo giá niêm yết/);
+  assert.match(productForm, /readOnly=\{usesSaleDiscount\}/);
+  assert.match(productRoutes, /saleDiscountPercent: z\.union/);
+  assert.match(stockRoutes, /saleDiscountPercent: z\.union/);
 });
 
 test("v2 tinh giản giao diện và thông báo đã đọc tự biến mất", async () => {

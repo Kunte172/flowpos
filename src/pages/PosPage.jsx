@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Minus, Plus, RefreshCw, Search, ShoppingCart, Trash2, X } from "lucide-react";
+import { Minus, Plus, RefreshCw, ShoppingCart, Trash2, X } from "lucide-react";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import SaleSuccessModal from "../components/SaleSuccessModal";
 import CheckoutDiscountModal from "../components/CheckoutDiscountModal";
+import SearchField from "../components/SearchField";
 import { useApp } from "../store/AppContext";
 import { money } from "../utils/format";
 import { announceSaleCompleted } from "../utils/deviceNotifications";
@@ -108,7 +109,7 @@ export default function PosPage({ sidebarOpen = false, closeSidebar }) {
     const keyword = normalizeSearch(deferredCustomerQuery);
     if (!keyword) return [];
     return customers
-      .filter((customer) => normalizeSearch(`${customer.name} ${customer.phone || ""}`).includes(keyword))
+      .filter((customer) => matchesSearchTokens(`${customer.name} ${customer.phone || ""} ${customer.group || ""}`, deferredCustomerQuery))
       .sort((a, b) => {
         const aStarts = normalizeSearch(a.name).startsWith(keyword) ? 1 : 0;
         const bStarts = normalizeSearch(b.name).startsWith(keyword) ? 1 : 0;
@@ -200,19 +201,19 @@ export default function PosPage({ sidebarOpen = false, closeSidebar }) {
   };
 
   return (
-    <div className="grid min-w-0 min-h-[calc(100vh-8rem)] gap-6 pb-24 xl:grid-cols-[minmax(0,1fr)_390px] xl:pb-0">
+    <div className="grid min-w-0 min-h-[calc(100vh-8rem)] gap-5 pb-24 md:grid-cols-[minmax(0,1fr)_340px] md:pb-0 xl:grid-cols-[minmax(0,1fr)_390px]">
       <section className="min-w-0">
-        <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} /><input value={query} onChange={(e) => setQuery(e.target.value)} className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-4 text-sm shadow-sm focus:border-blue-400" placeholder="Tìm tên sản phẩm..." /></div>
+        <SearchField value={query} onChange={setQuery} ariaLabel="Tìm sản phẩm bán hàng" placeholder="Tìm tên sản phẩm..." inputClassName="h-12 rounded-2xl shadow-sm" />
         <ProductGrid products={products} query={query} addToCart={addProductToCart} />
       </section>
 
-      <aside className="hidden h-[calc(100dvh-7rem)] self-start overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:sticky xl:top-24 xl:flex xl:flex-col">
+      <aside className="hidden h-[calc(100dvh-6.5rem)] self-start overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:sticky md:top-20 md:flex md:flex-col">
         <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-5"><div><h2 className="font-extrabold">Đơn hàng hiện tại</h2><p className="text-xs text-slate-500">{cart.length} loại vật tư</p></div><ShoppingCart className="text-blue-600" /></div>
         <div ref={desktopCartListRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">{cart.length === 0 ? <div className="py-14 text-center text-slate-400"><ShoppingCart className="mx-auto mb-3" /><p className="text-sm">Chọn vật tư để bắt đầu bán hàng</p></div> : cart.map((item) => <div key={item.id} className="rounded-xl bg-slate-50 p-3"><div className="flex justify-between gap-3"><div><p className="text-sm font-bold">{item.name}</p><p className="text-xs text-slate-500">{money(item.price)} · Tồn {item.stock}</p></div><button aria-label={`Xóa ${item.name}`} onClick={() => removeCartItem(item)} className="text-slate-400 hover:text-rose-600"><Trash2 size={16} /></button></div><div className="mt-3 flex items-start justify-between gap-3"><QuantityControl item={item} draft={quantityDrafts[item.id]} error={quantityErrors[item.id]} onInput={updateCartQuantity} onStep={stepCartQuantity} /><strong className="pt-2 text-sm">{money(item.price * item.quantity)}</strong></div></div>)}</div>
         <div className="shrink-0 border-t border-slate-100 bg-white p-5"><div className="flex justify-between text-sm text-slate-500"><span>Tiền hàng</span><span>{money(subtotal)}</span></div>{itemDiscountAmount + discountAmount > 0 && <div className="mt-2 flex justify-between text-sm font-semibold text-emerald-700"><span>Chiết khấu</span><span>-{money(itemDiscountAmount + discountAmount)}</span></div>}<div className="mt-3 flex justify-between text-lg font-extrabold"><span>Khách cần trả</span><span className="text-blue-700">{money(grandTotal)}</span></div>{hasQuantityErrors && <p className="mt-3 text-xs font-bold text-rose-600">Hãy sửa số lượng vượt tồn kho trước khi thanh toán.</p>}<button disabled={!cart.length || hasQuantityErrors} onClick={openDiscountReview} className="mt-5 w-full rounded-xl bg-amber-500 py-3 text-sm font-extrabold text-white shadow-lg shadow-amber-500/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">Thanh toán</button></div>
       </aside>
 
-      <div className={`fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 transition-[left] duration-300 xl:hidden ${sidebarOpen ? "lg:left-[calc(17rem+0.75rem)]" : "lg:left-3"}`}>
+      <div className={`fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 transition-[left] duration-300 md:hidden ${sidebarOpen ? "left-[calc(17rem+0.75rem)]" : "left-3"}`}>
         <button type="button" onClick={() => { closeSidebar?.(); setShowMobileCart(true); }} className="flex w-full items-center gap-3 rounded-2xl bg-slate-950 px-4 py-3 text-left text-white shadow-2xl shadow-slate-950/30">
           <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-blue-600"><ShoppingCart size={19} />{cart.length > 0 && <span className="absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-amber-400 px-1 text-[10px] font-black leading-5 text-slate-950">{cart.length}</span>}</span>
           <span className="min-w-0 flex-1"><span className="block text-xs text-slate-300">Đơn hàng hiện tại</span><strong className="block truncate text-base">{cart.length ? money(grandTotal) : "Chưa chọn sản phẩm"}</strong></span>
@@ -220,7 +221,7 @@ export default function PosPage({ sidebarOpen = false, closeSidebar }) {
         </button>
       </div>
 
-      <AnimatePresence>{showMobileCart && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-60 flex items-end bg-slate-950/50 xl:hidden" onClick={() => setShowMobileCart(false)}><motion.section initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "tween", duration: .22 }} onClick={(event) => event.stopPropagation()} className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl">
+      <AnimatePresence>{showMobileCart && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-60 flex items-end bg-slate-950/50 md:hidden" onClick={() => setShowMobileCart(false)}><motion.section initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "tween", duration: .22 }} onClick={(event) => event.stopPropagation()} className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl">
         <header className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4"><div><h2 className="font-extrabold text-slate-950">Đơn hàng hiện tại</h2><p className="text-xs text-slate-500">{cart.length} loại vật tư</p></div><button type="button" aria-label="Đóng giỏ hàng" onClick={() => setShowMobileCart(false)} className="rounded-xl p-2 text-slate-500 hover:bg-slate-100"><X size={20} /></button></header>
         <div ref={mobileCartListRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">{cart.length === 0 ? <div className="py-14 text-center text-slate-400"><ShoppingCart className="mx-auto mb-3" /><p className="text-sm">Chọn sản phẩm để bắt đầu bán hàng</p></div> : cart.map((item) => <div key={item.id} className="rounded-xl bg-slate-50 p-3"><div className="flex justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-bold">{item.name}</p><p className="text-xs text-slate-500">{money(item.price)} · Tồn {item.stock}</p></div><button aria-label={`Xóa ${item.name}`} onClick={() => removeCartItem(item)} className="shrink-0 text-slate-400 hover:text-rose-600"><Trash2 size={17} /></button></div><div className="mt-3 flex items-start justify-between gap-3"><QuantityControl item={item} draft={quantityDrafts[item.id]} error={quantityErrors[item.id]} onInput={updateCartQuantity} onStep={stepCartQuantity} /><strong className="pt-2 text-sm">{money(item.price * item.quantity)}</strong></div></div>)}</div>
         <footer className="shrink-0 border-t border-slate-100 bg-white px-5 py-4"><div className="flex items-center justify-between"><span className="text-sm text-slate-500">Khách cần trả</span><strong className="text-xl text-blue-700">{money(grandTotal)}</strong></div>{hasQuantityErrors && <p className="mt-2 text-xs font-bold text-rose-600">Hãy sửa số lượng vượt tồn kho trước khi thanh toán.</p>}<button type="button" disabled={!cart.length || hasQuantityErrors} onClick={openDiscountReview} className="mt-3 w-full rounded-xl bg-amber-500 py-3.5 text-sm font-extrabold text-white disabled:opacity-40">Thanh toán</button></footer>
@@ -232,7 +233,8 @@ export default function PosPage({ sidebarOpen = false, closeSidebar }) {
         <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-5"><div><h2 className="text-xl font-extrabold">Xác nhận thanh toán</h2><p className="mt-1 text-sm text-slate-500">Khách cần trả {money(grandTotal)}</p></div><button type="button" className="rounded-lg p-2 hover:bg-slate-100" onClick={() => setShowCheckout(false)}><X /></button></div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6">
         <label className="relative mt-6 block text-sm font-bold">Tên khách hàng
-          <input name="customer" autoComplete="off" value={customerQuery} onFocus={() => setCustomerSuggestionsOpen(true)} onChange={(e) => { setCustomerQuery(e.target.value); setCustomerId(null); setCustomerSuggestionsOpen(true); }} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 font-normal" placeholder="Khách lẻ" />
+          <input name="customer" autoComplete="off" value={customerQuery} onFocus={() => setCustomerSuggestionsOpen(true)} onChange={(e) => { setCustomerQuery(e.target.value); setCustomerId(null); setCustomerSuggestionsOpen(true); }} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 pr-11 font-normal" placeholder="Khách lẻ" />
+          {customerQuery && <button type="button" title="Xóa tìm kiếm khách hàng" aria-label="Xóa tìm kiếm khách hàng" onClick={() => { setCustomerQuery(""); setCustomerId(null); setCustomerPhone(""); setCustomerSuggestionsOpen(false); }} className="absolute right-1.5 top-8 grid size-9 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>}
           {customerSuggestionsOpen && customerSuggestions.length > 0 && <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">{customerSuggestions.map((customer) => <button key={customer.id} type="button" onMouseDown={(event) => { event.preventDefault(); selectCustomer(customer); }} className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2.5 text-left last:border-0 hover:bg-blue-50"><span><span className="block text-sm font-bold text-slate-800">{customer.name}</span><span className="block text-xs font-normal text-slate-400">{customer.phone || "Chưa có số điện thoại"}</span></span><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500">{customer.group}</span></button>)}</div>}
         </label>
         <label className="mt-4 block text-sm font-bold">Số điện thoại khách hàng<input name="customerPhone" value={customerPhone} onChange={(event) => { setCustomerPhone(event.target.value); setCustomerId(null); }} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 font-normal" placeholder="Tự điền khi chọn khách đã có" /></label>

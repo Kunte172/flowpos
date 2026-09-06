@@ -1,9 +1,11 @@
-import { Pencil, Phone, Search, Trash2, UserPlus, Users, X } from "lucide-react";
+import { Pencil, Phone, Trash2, UserPlus, Users, X } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
 import { useApp } from "../store/AppContext";
 import { money } from "../utils/format";
+import { matchesSearchTokens } from "../utils/search";
+import SearchField from "../components/SearchField";
 
 export default function CustomersPage() {
   const { customers, createCustomer, updateCustomer, deleteCustomer } = useApp();
@@ -17,7 +19,7 @@ export default function CustomersPage() {
   const deferredQuery = useDeferredValue(query);
 
   const filtered = useMemo(() => customers.filter((item) =>
-    `${item.name} ${item.phone || ""}`.toLowerCase().includes(deferredQuery.toLowerCase())), [customers, deferredQuery]);
+    matchesSearchTokens(`${item.name} ${item.phone || ""} ${item.group || ""}`, deferredQuery)), [customers, deferredQuery]);
   const selected = customers.find((item) => item.id === selectedId) || null;
   const editing = formMode === "edit" ? selected : null;
 
@@ -63,7 +65,7 @@ export default function CustomersPage() {
   };
 
   return <div>
-    <div className="flex items-center gap-2"><label className="relative block min-w-0 flex-1 max-w-md"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input aria-label="Tìm khách hàng" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm" /></label>{can(PERMISSIONS.CUSTOMERS_UPDATE) && <button onClick={openCreate} className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-bold text-white"><UserPlus size={16} /> Thêm khách</button>}</div>
+    <div className="flex items-center gap-2"><SearchField value={query} onChange={setQuery} ariaLabel="Tìm khách hàng" className="max-w-md flex-1" />{can(PERMISSIONS.CUSTOMERS_UPDATE) && <button onClick={openCreate} className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-bold text-white"><UserPlus size={16} /> Thêm khách</button>}</div>
     {(error || message) && <div role="status" className={`mt-4 rounded-xl px-4 py-3 text-sm font-semibold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{error || message}</div>}
 
     {selected && <section className="mt-5 flex flex-col gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold uppercase tracking-wide text-blue-600">Khách đang chọn</p><h3 className="mt-1 text-lg font-extrabold text-slate-900">{selected.name}</h3><p className="mt-1 text-sm text-slate-600">{selected.phone || "Chưa có số điện thoại"} · {selected.group}</p></div>{can(PERMISSIONS.CUSTOMERS_UPDATE) && <div className="flex flex-wrap gap-2"><button onClick={openEdit} className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-blue-700 shadow-sm ring-1 ring-blue-200"><Pencil size={16} /> Chỉnh sửa</button><button onClick={removeCustomer} className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-rose-700 shadow-sm ring-1 ring-rose-200"><Trash2 size={16} /> Xóa</button></div>}</section>}
