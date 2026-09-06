@@ -68,6 +68,7 @@ button { cursor: pointer; }
 
 .invoice-a5-store p,
 .invoice-a5-title h2 { margin-bottom: .2mm; }
+.invoice-a5-store p { overflow-wrap: anywhere; }
 .invoice-a5-title p { margin: 0.1mm 0; font-size: 11px; font-weight: 900; }
 .invoice-a5-store .invoice-a5-bank { margin-top: 1mm; font-weight: 700; }
 .invoice-a5-title { text-align: center; }
@@ -89,6 +90,10 @@ button { cursor: pointer; }
 
 .invoice-a5-meta p { min-width: 0; margin: 0; }
 .invoice-a5-meta span { overflow-wrap: anywhere; }
+.invoice-paper-a5 .invoice-a5-store p { font-size: 12.8px; }
+.invoice-paper-a5 .invoice-a5-general-qr img,
+.invoice-paper-a5 .invoice-a5-general-qr > span { width: 16.5mm; height: 16.5mm; }
+.invoice-paper-a5 .invoice-a5-meta { font-size: 8px; }
 
 .invoice-a5-table { width: 100%; margin-top: 1mm; border-collapse: collapse; table-layout: fixed; }
 .invoice-a5-table th,
@@ -146,7 +151,7 @@ button { cursor: pointer; }
 .invoice-paper-a4 {
   width: min(210mm, 100%);
   min-height: 297mm;
-  padding: 12mm;
+  padding: 7mm 7mm 12mm 4mm;
   font-size: 13px;
   line-height: 1.45;
 }
@@ -156,9 +161,10 @@ button { cursor: pointer; }
 .invoice-paper-a4 .invoice-a5-store p,
 .invoice-paper-a4 .invoice-a5-title p { font-size: 11px; font-weight: 700; }
 .invoice-paper-a4 .invoice-a5-general-qr img,
-.invoice-paper-a4 .invoice-a5-general-qr > span { width: 27mm; height: 27mm; }
+.invoice-paper-a4 .invoice-a5-general-qr > span { width: 13.5mm; height: 13.5mm; }
 .invoice-paper-a4 .invoice-a5-general-qr > span { font-size: 8px; font-weight: 700; }
 .invoice-paper-a4 .invoice-a5-meta { margin-top: 5mm; padding: 3mm 0; gap: 2mm 12mm; }
+.invoice-paper-a4 .invoice-a5-meta { font-size: 9.75px; }
 .invoice-paper-a4 .invoice-a5-table { margin-top: 2mm; }
 .invoice-paper-a4 .invoice-a5-table th { font-size: 11px; font-weight: 700; }
 .invoice-paper-a4 .invoice-a5-table th,
@@ -168,11 +174,13 @@ button { cursor: pointer; }
 .invoice-paper-a4 .invoice-grand-total { font-size: 14px; }
 .invoice-paper-a4 .invoice-a5-discount,
 .invoice-paper-a4 .invoice-a5-footer p { font-size: 11px; }
-.invoice-paper-a4 .invoice-a5-words { min-height: 11mm; padding: 3mm 0; }
+.invoice-paper-a4 .invoice-a5-discount { flex-wrap: nowrap; gap: 4mm; white-space: nowrap; }
+.invoice-paper-a4 .invoice-a5-words { min-height: 11mm; padding: 3mm 0; font-size: 16.25px; }
 .invoice-paper-a4 .invoice-a5-order-qr img { width: 34mm; height: 34mm; }
 .invoice-paper-a4 .invoice-a5-order-qr p,
-.invoice-paper-a4 .invoice-a5-footer span { font-size: 10px; }
-.invoice-paper-a4 .invoice-a5-footer strong { font-size: 13px; }
+.invoice-paper-a4 .invoice-a5-footer span { font-size: 12.5px; }
+.invoice-paper-a4 .invoice-a5-footer p { font-size: 13.75px; }
+.invoice-paper-a4 .invoice-a5-footer strong { font-size: 16.25px; }
 .invoice-paper-a4 .invoice-a5-footer div { min-height: 34mm; }
 .invoice-paper-a4 .invoice-a5-meta,
 .invoice-paper-a4 .invoice-a5-discount,
@@ -190,7 +198,7 @@ button { cursor: pointer; }
   }
 }
 
-@page flowpos-a4 { size: A4 portrait; margin: 12mm; }
+@page flowpos-a4 { size: A4 portrait; margin: 7mm 7mm 12mm 4mm; }
 @page flowpos-a5 { size: A5 portrait; margin: 8mm; }
 
 @media print {
@@ -198,7 +206,7 @@ button { cursor: pointer; }
   body > * { display: none !important; }
   body > #flowpos-print-portal { display: block !important; }
   .invoice-print-portal, .invoice-print-portal * { visibility: visible !important; }
-  .invoice-paper-a4 { page: flowpos-a4; width: 186mm !important; max-width: 186mm !important; }
+  .invoice-paper-a4 { page: flowpos-a4; width: 199mm !important; max-width: 199mm !important; padding: 0 !important; }
   .invoice-paper-a5 { page: flowpos-a5; width: 132mm !important; max-width: 132mm !important; }
   .invoice-print-root {
     position: static !important;

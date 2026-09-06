@@ -196,8 +196,8 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.equal((printDialog.match(/\.print\(\)/g) || []).length, 1);
   assert.match(invoiceImage, /const PAGE_WIDTH = 1748/);
   assert.match(invoiceImage, /const PAGE_HEIGHT = 2480/);
-  assert.match(invoiceImage, /A4: \{[\s\S]*side: 72, top: 46/);
-  assert.match(invoiceImage, /A5: \{[\s\S]*side: 0, top: 24/);
+  assert.match(invoiceImage, /A4: \{[\s\S]*side: 72, left: 5, right: 30, top: 4/);
+  assert.match(invoiceImage, /A5: \{[\s\S]*side: 0, left: 0, right: 0, top: 24/);
   assert.doesNotMatch(invoiceImage, /foreignObject/);
   assert.match(invoiceImage, /loadSafeImage/);
   assert.match(invoiceImage, /navigator\.share/);
@@ -210,6 +210,12 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(invoiceImage, /application\/pdf/);
   assert.match(invoiceImage, /storeTitleSize: 54/);
   assert.match(invoiceImage, /storeTitleSize: 58/);
+  assert.match(invoiceImage, /qrSize: 160/);
+  assert.match(invoiceImage, /qrSize: 240/);
+  assert.match(invoiceImage, /storeTextSize: 30/);
+  assert.match(invoiceImage, /metaSize: 26/);
+  assert.match(invoiceImage, /metaSize: 24/);
+  assert.match(invoiceImage, /index === storeLines\.length - 1 \? 2 : 1/);
   assert.match(invoiceImage, /tableHeaderSize: 30/);
   assert.match(invoiceImage, /tableHeaderSize: 38/);
   assert.match(invoiceImage, /bodySize: 33, numericSize: 33/);
@@ -223,7 +229,7 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(invoice, /normalizedPaperSize === "a4" && item\.discountAmount > 0/);
   assert.match(invoiceImage, /"image\/jpeg", 1/);
   assert.match(vietQr, /qr_only\.png/);
-  assert.match(printCss, /@page flowpos-a4 \{ size: A4 portrait; margin: 12mm; \}/);
+  assert.match(printCss, /@page flowpos-a4 \{ size: A4 portrait; margin: 7mm 7mm 12mm 4mm; \}/);
   assert.match(printCss, /@page flowpos-a5 \{ size: A5 portrait; margin: 8mm; \}/);
   assert.match(printCss, /body > #flowpos-print-portal/);
   assert.match(printCss, /position: static !important/);
@@ -231,7 +237,9 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(printCss, /padding: 2mm 0/);
   assert.match(printCss, /\.invoice-a5-summary-group \{ break-inside: avoid; page-break-inside: avoid; \}/);
   assert.match(invoice, /className="invoice-a5-summary-group"/);
-  assert.match(printCss, /width: 22mm; height: 22mm/);
+  assert.match(printCss, /width: 16\.5mm; height: 16\.5mm/);
+  assert.match(printCss, /width: 13\.5mm; height: 13\.5mm/);
+  assert.match(printCss, /font-size: 16\.25px/);
   assert.match(printCss, /opacity: 1 !important/);
   assert.match(printCss, /background: #fed7aa !important/);
   assert.match(printCss, /width: 132mm !important/);

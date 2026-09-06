@@ -92,14 +92,14 @@ export default function InvoicePrintDialog({
     printDocument.body.appendChild(printRoot);
 
     const driverPaper = paperSize;
-    const margin = driverPaper === "A4" ? "12mm" : "8mm";
-    const invoiceWidth = paperSize === "A4" ? "186mm" : "132mm";
+    const margin = driverPaper === "A4" ? "7mm 7mm 12mm 4mm" : "8mm";
+    const invoiceWidth = paperSize === "A4" ? "199mm" : "132mm";
     const override = printDocument.createElement("style");
     override.textContent = `
       @page { size: ${driverPaper} portrait; margin: ${margin}; }
       html, body { margin: 0 !important; background: #fff !important; }
       body > #flowpos-print-portal { display: block !important; }
-      .invoice-print-root { page: auto !important; width: ${invoiceWidth} !important; max-width: ${invoiceWidth} !important; margin: 0 auto !important; }
+      .invoice-print-root { page: auto !important; width: ${invoiceWidth} !important; max-width: ${invoiceWidth} !important; margin: 0 auto !important; padding: 0 !important; }
     `;
     printDocument.head.appendChild(override);
 

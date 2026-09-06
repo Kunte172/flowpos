@@ -4,28 +4,28 @@ const FONT = "Arial, Helvetica, sans-serif";
 
 const PRINT_PROFILES = {
   A4: {
-    side: 72, top: 46, cols: [72, 620, 138, 170, 270, 334],
-    storeWidth: 600, storeTitleSize: 54, storeTitleY: 56, storeTitleLine: 58,
-    storeTextSize: 30, storeTextY: 164, storeTextGap: 40, storeTextLine: 35,
-    qrY: 46, invoiceTitleSize: 52, invoiceTitleY: 60, invoiceTitleLine: 56,
-    serviceSize: 27, serviceY: 164, serviceGap: 36, serviceLine: 32,
-    headerRuleY: 396, headerEndY: 426,
-    metaSize: 35, metaGap: 50, metaLine: 39, metaHeight: 118,
+    side: 72, left: 5, right: 30, top: 4, cols: [77, 662, 147, 182, 288, 357],
+    storeWidth: 650, storeTitleSize: 54, storeTitleY: 14, storeTitleLine: 58,
+    storeTextSize: 30, storeTextY: 122, storeTextGap: 40, storeTextLine: 35,
+    qrSize: 160, qrY: 4, invoiceTitleSize: 52, invoiceTitleY: 18, invoiceTitleLine: 56,
+    serviceSize: 27, serviceY: 122, serviceGap: 36, serviceLine: 32,
+    headerRuleY: 354, headerEndY: 384,
+    metaSize: 26, metaGap: 44, metaLine: 31, metaHeight: 105,
     tableHeaderSize: 30, tableHeaderHeight: 68, tableHeaderLine: 34,
     bodySize: 33, numericSize: 33, bodyLine: 40, rowMin: 78, discountRowMin: 78,
     totalLabelSize: 34, totalNumericSize: 34, totalHeight: 74,
     summarySize: 30, summaryLine: 38, summaryGap: 44,
-    wordsSize: 31, wordsLine: 40, wordsAfter: 20, footerSize: 29, footerGap: 40, footerLine: 36,
+    wordsSize: 39, wordsLine: 48, wordsAfter: 20, footerSize: 36, footerGap: 48, footerLine: 44,
     bottomGuard: 120,
   },
   A5: {
-    side: 0, top: 24, cols: [75, 692, 150, 188, 290, 353],
+    side: 0, left: 0, right: 0, top: 24, cols: [75, 692, 150, 188, 290, 353],
     storeWidth: 670, storeTitleSize: 58, storeTitleY: 28, storeTitleLine: 64,
-    storeTextSize: 38, storeTextY: 132, storeTextGap: 48, storeTextLine: 42,
-    qrY: 24, invoiceTitleSize: 60, invoiceTitleY: 32, invoiceTitleLine: 66,
+    storeTextSize: 30, storeTextY: 132, storeTextGap: 40, storeTextLine: 34,
+    qrSize: 240, qrY: 24, invoiceTitleSize: 60, invoiceTitleY: 32, invoiceTitleLine: 66,
     serviceSize: 34, serviceY: 140, serviceGap: 42, serviceLine: 38,
     headerRuleY: 346, headerEndY: 376,
-    metaSize: 48, metaGap: 64, metaLine: 56, metaHeight: 148,
+    metaSize: 24, metaGap: 40, metaLine: 29, metaHeight: 100,
     tableHeaderSize: 38, tableHeaderHeight: 60, tableHeaderLine: 44,
     bodySize: 48, numericSize: 41, bodyLine: 54, rowMin: 60, discountRowMin: 84,
     totalLabelSize: 48, totalNumericSize: 41, totalHeight: 60,
@@ -35,7 +35,9 @@ const PRINT_PROFILES = {
   },
 };
 
-const contentWidth = (profile) => PAGE_WIDTH - (profile.side * 2);
+const pageLeft = (profile) => profile.left ?? profile.side;
+const pageRight = (profile) => profile.right ?? profile.side;
+const contentWidth = (profile) => PAGE_WIDTH - pageLeft(profile) - pageRight(profile);
 
 function textOf(root, selector) {
   return root?.querySelector(selector)?.textContent?.replace(/\s+/g, " ").trim() || "";
@@ -120,8 +122,8 @@ function drawRule(context, y, profile) {
   context.strokeStyle = "#111827";
   context.lineWidth = 4;
   context.beginPath();
-  context.moveTo(profile.side, y);
-  context.lineTo(PAGE_WIDTH - profile.side, y);
+  context.moveTo(pageLeft(profile), y);
+  context.lineTo(PAGE_WIDTH - pageRight(profile), y);
   context.stroke();
 }
 
@@ -129,21 +131,23 @@ function drawHeader(context, invoice, generalQr, profile) {
   const store = invoice.querySelector(".invoice-a5-store");
   const title = invoice.querySelector(".invoice-a5-title");
   const storeWidth = profile.storeWidth;
-  const qrSize = 320;
-  const qrX = profile.side + storeWidth + 12;
+  const qrSize = profile.qrSize;
+  const left = pageLeft(profile);
+  const qrX = left + storeWidth + 12;
   const titleX = qrX + qrSize + 32;
-  const titleWidth = PAGE_WIDTH - profile.side - titleX;
+  const titleWidth = PAGE_WIDTH - pageRight(profile) - titleX;
   setFont(context, profile.storeTitleSize, 900);
-  drawWrapped(context, textOf(store, "h1"), profile.side, profile.storeTitleY, storeWidth - 20, profile.storeTitleLine, { maxLines: 2 });
+  drawWrapped(context, textOf(store, "h1"), left, profile.storeTitleY, storeWidth - 20, profile.storeTitleLine, { maxLines: 2 });
   setFont(context, profile.storeTextSize, 900);
-  texts(store, "p").forEach((line, index) => drawWrapped(context, line, profile.side, profile.storeTextY + (index * profile.storeTextGap), storeWidth - 20, profile.storeTextLine, { maxLines: 1 }));
+  const storeLines = texts(store, "p");
+  storeLines.forEach((line, index) => drawWrapped(context, line, left, profile.storeTextY + (index * profile.storeTextGap), storeWidth - 20, profile.storeTextLine, { maxLines: index === storeLines.length - 1 ? 2 : 1 }));
   if (generalQr) context.drawImage(generalQr, qrX, profile.qrY, qrSize, qrSize);
   else {
     context.strokeStyle = "#111827";
     context.lineWidth = 3;
     context.strokeRect(qrX, profile.qrY, qrSize, qrSize);
     setFont(context, profile.serviceSize, 900);
-    drawWrapped(context, "QR không tải được", qrX + 16, profile.qrY + 134, qrSize - 32, profile.serviceLine, { align: "center" });
+    drawWrapped(context, "QR không tải được", qrX + 16, profile.qrY + ((qrSize - profile.serviceLine) / 2), qrSize - 32, profile.serviceLine, { align: "center" });
   }
   setFont(context, profile.invoiceTitleSize, 900);
   drawWrapped(context, textOf(title, "h2"), titleX, profile.invoiceTitleY, titleWidth, profile.invoiceTitleLine, { align: "center", maxLines: 2 });
@@ -157,7 +161,7 @@ function drawMeta(context, invoice, y, profile) {
   const values = texts(invoice, ".invoice-a5-meta p");
   setFont(context, profile.metaSize, 900);
   const width = (contentWidth(profile) - 34) / 2;
-  values.forEach((value, index) => drawWrapped(context, value, profile.side + ((index % 2) * (width + 34)), y + (Math.floor(index / 2) * profile.metaGap), width, profile.metaLine, { maxLines: 1 }));
+  values.forEach((value, index) => drawWrapped(context, value, pageLeft(profile) + ((index % 2) * (width + 34)), y + (Math.floor(index / 2) * profile.metaGap), width, profile.metaLine, { maxLines: 1 }));
   return y + profile.metaHeight;
 }
 const HEADERS = ["TT", "TÊN HÀNG", "ĐVT", "S.LƯỢNG", "ĐƠN GIÁ", "THÀNH TIỀN"];
@@ -181,8 +185,8 @@ function drawCell(context, text, x, y, width, height, options = {}) {
 
 function drawTableHeader(context, y, profile) {
   context.fillStyle = "#d1d5db";
-  context.fillRect(profile.side, y, contentWidth(profile), profile.tableHeaderHeight);
-  let x = profile.side;
+  context.fillRect(pageLeft(profile), y, contentWidth(profile), profile.tableHeaderHeight);
+  let x = pageLeft(profile);
   HEADERS.forEach((header, index) => {
     drawCell(context, header, x, y, profile.cols[index], profile.tableHeaderHeight, { size: profile.tableHeaderSize, weight: 900, align: "center", lineHeight: profile.tableHeaderLine });
     x += profile.cols[index];
@@ -232,7 +236,7 @@ function drawPriceCell(context, price, discount, x, y, width, height, profile) {
 }
 
 function drawDataRow(context, row, y, height, profile) {
-  let x = profile.side;
+  let x = pageLeft(profile);
   row.cells.forEach((cell, index) => {
     const discountInPrice = profile === PRINT_PROFILES.A5;
     if (index === 4) drawPriceCell(context, cell, discountInPrice ? row.discount : "", x, y, profile.cols[index], height, profile);
@@ -250,8 +254,8 @@ function drawTotalRow(context, total, y, profile) {
   const normalized = total.length === 4 ? total : [total.slice(0, 3).join(" "), ...total.slice(3)];
   const widths = [profile.cols[0] + profile.cols[1] + profile.cols[2], profile.cols[3], profile.cols[4], profile.cols[5]];
   context.fillStyle = "#d1d5db";
-  context.fillRect(profile.side, y, contentWidth(profile), profile.totalHeight);
-  let x = profile.side;
+  context.fillRect(pageLeft(profile), y, contentWidth(profile), profile.totalHeight);
+  let x = pageLeft(profile);
   normalized.forEach((cell, index) => {
     drawCell(context, cell, x, y, widths[index], profile.totalHeight, { size: index === 0 ? profile.totalLabelSize : profile.totalNumericSize, align: index === 0 ? "center" : "right", weight: 900 });
     x += widths[index];
@@ -263,35 +267,29 @@ function drawClosing(context, parsed, invoice, orderQr, startY, profile) {
   let y = startY;
   if (parsed.discounts.length) {
     setFont(context, profile.summarySize, 900);
-    if (profile === PRINT_PROFILES.A5) {
-      context.fillText(parsed.discounts.join("   |   "), profile.side, y, contentWidth(profile));
-      y += profile.summaryGap;
-    } else {
-      parsed.discounts.forEach((line) => { drawWrapped(context, line, profile.side, y, contentWidth(profile), profile.summaryLine); y += profile.summaryGap; });
-    }
+    context.fillText(parsed.discounts.join("   |   "), pageLeft(profile), y, contentWidth(profile));
+    y += profile.summaryGap;
   }
   y += 12;
   setFont(context, profile.wordsSize, 900);
-  y += drawWrapped(context, parsed.words, profile.side, y, contentWidth(profile), profile.wordsLine) + profile.wordsAfter;
+  y += drawWrapped(context, parsed.words, pageLeft(profile), y, contentWidth(profile), profile.wordsLine) + profile.wordsAfter;
   drawRule(context, y, profile);
   y += 28;
   if (orderQr) {
     const size = 260;
-    context.drawImage(orderQr, profile.side, y, size, size);
+    context.drawImage(orderQr, pageLeft(profile), y, size, size);
     setFont(context, profile.summarySize, 900);
-    drawWrapped(context, textOf(invoice, ".invoice-a5-order-qr div"), profile.side + size + 28, y + 60, contentWidth(profile) - size - 28, profile.summaryLine);
+    drawWrapped(context, textOf(invoice, ".invoice-a5-order-qr div"), pageLeft(profile) + size + 28, y + 60, contentWidth(profile) - size - 28, profile.summaryLine);
     y += size + 30;
   }
   const half = contentWidth(profile) / 2;
   setFont(context, profile.footerSize, 900);
-  parsed.buyer.forEach((line, index) => drawWrapped(context, line, profile.side, y + (index * profile.footerGap), half, profile.footerLine, { align: "center" }));
-  parsed.seller.forEach((line, index) => drawWrapped(context, line, profile.side + half, y + (index * profile.footerGap), half, profile.footerLine, { align: "center" }));
+  parsed.buyer.forEach((line, index) => drawWrapped(context, line, pageLeft(profile), y + (index * profile.footerGap), half, profile.footerLine, { align: "center" }));
+  parsed.seller.forEach((line, index) => drawWrapped(context, line, pageLeft(profile) + half, y + (index * profile.footerGap), half, profile.footerLine, { align: "center" }));
 }
 
 function measureClosingHeight(context, parsed, orderQr, profile) {
-  const summaryHeight = parsed.discounts.length
-    ? (profile === PRINT_PROFILES.A5 ? profile.summaryGap : parsed.discounts.length * profile.summaryGap)
-    : 0;
+  const summaryHeight = parsed.discounts.length ? profile.summaryGap : 0;
   setFont(context, profile.wordsSize, 900);
   const wordsHeight = wrapLines(context, parsed.words, contentWidth(profile)).length * profile.wordsLine;
   const footerHeight = Math.max(parsed.buyer.length, parsed.seller.length, 1) * profile.footerGap;
