@@ -157,6 +157,7 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   const invoicePage = await readFile(new URL("../../src/pages/InvoicesPage.jsx", import.meta.url), "utf8");
   const saleSuccess = await readFile(new URL("../../src/components/SaleSuccessModal.jsx", import.meta.url), "utf8");
   const printDialog = await readFile(new URL("../../src/components/InvoicePrintDialog.jsx", import.meta.url), "utf8");
+  const invoiceImage = await readFile(new URL("../../src/utils/invoiceImage.js", import.meta.url), "utf8");
   const printCss = await readFile(new URL("../../src/index.css", import.meta.url), "utf8");
   const vietQr = await readFile(new URL("../../src/utils/vietqr.js", import.meta.url), "utf8");
   assert.match(invoice, /ĐẠI LÝ ĐĂNG HƯƠNG/);
@@ -175,10 +176,15 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(printDialog, /flowpos-print-portal/);
   assert.match(printDialog, /waitForPrintDocument/);
   assert.match(printDialog, /frame\.contentWindow\.print\(\)/);
-  assert.match(printDialog, /Tương thích Canon Android/);
+  assert.match(printDialog, /shareA5Invoice/);
+  assert.match(printDialog, /Output Size A5/);
   assert.match(printDialog, /driverPaper/);
   assert.match(printDialog, /@page \{ size: \$\{driverPaper\} portrait/);
   assert.equal((printDialog.match(/\.print\(\)/g) || []).length, 1);
+  assert.match(invoiceImage, /const pageWidth = 1748/);
+  assert.match(invoiceImage, /const pageHeight = 2480/);
+  assert.match(invoiceImage, /navigator\.share/);
+  assert.match(invoiceImage, /image\/png/);
   assert.match(vietQr, /qr_only\.png/);
   assert.match(printCss, /@page flowpos-a4 \{ size: A4 portrait; margin: 12mm; \}/);
   assert.match(printCss, /@page flowpos-a5 \{ size: A5 portrait; margin: 8mm; \}/);

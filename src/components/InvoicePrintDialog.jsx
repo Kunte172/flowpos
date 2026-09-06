@@ -2,6 +2,7 @@ import { Check, FileText, Printer, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import InvoiceDocument from "./InvoiceDocument";
+import { shareA5Invoice } from "../utils/invoiceImage";
 
 const formats = [
   { id: "A4", title: "Hóa đơn A4", description: "Chữ và bảng lớn, phù hợp lưu hồ sơ hoặc hóa đơn nhiều mặt hàng." },
@@ -38,7 +39,7 @@ export default function InvoicePrintDialog({
 }) {
   const [paperSize, setPaperSize] = useState("A5");
   const [printing, setPrinting] = useState(false);
-  const [a5OnA4, setA5OnA4] = useState(() => /Android/i.test(window.navigator.userAgent));
+  const [printMessage, setPrintMessage] = useState("");
   const printFrameRef = useRef(null);
 
   if (!open || !order) return null;
@@ -46,9 +47,27 @@ export default function InvoicePrintDialog({
   const printInvoice = async () => {
     if (printing) return;
     setPrinting(true);
+    setPrintMessage("");
     const source = document.getElementById("flowpos-print-portal");
     if (!source) {
       setPrinting(false);
+      return;
+    }
+
+    if (paperSize === "A5" && /Android/i.test(window.navigator.userAgent)) {
+      try {
+        const result = await shareA5Invoice(source, order.id);
+        if (result === "downloaded") {
+          setPrintMessage("Đã tải ảnh hóa đơn A5. Mở Canon PRINT → Document/Photo → chọn ảnh vừa tải → Output Size A5.");
+          setPrinting(false);
+        } else {
+          setPrinting(false);
+          onClose();
+        }
+      } catch (error) {
+        setPrinting(false);
+        if (error?.name !== "AbortError") setPrintMessage(error.message || "Không tạo được hóa đơn A5 để gửi sang Canon PRINT.");
+      }
       return;
     }
 
@@ -70,7 +89,7 @@ export default function InvoicePrintDialog({
     printRoot.removeAttribute("aria-hidden");
     printDocument.body.appendChild(printRoot);
 
-    const driverPaper = paperSize === "A5" && a5OnA4 ? "A4" : paperSize;
+    const driverPaper = paperSize;
     const margin = driverPaper === "A4" ? "12mm" : "8mm";
     const invoiceWidth = paperSize === "A4" ? "186mm" : "132mm";
     const override = printDocument.createElement("style");
@@ -136,12 +155,8 @@ export default function InvoicePrintDialog({
           </button>)}
         </div>
 
-        {paperSize === "A5" && <label className="mt-4 flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950">
-          <input type="checkbox" checked={a5OnA4} onChange={(event) => setA5OnA4(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-blue-600" />
-          <span><strong className="block">Tương thích Canon Android</strong><span className="mt-1 block text-xs font-semibold leading-5 text-blue-800">In bố cục A5 trên giấy A4 để dùng được khi Canon Service chỉ hiện ISO A4. Sau khi in có thể cắt đôi tờ giấy.</span></span>
-        </label>}
-
-        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">{paperSize === "A5" && a5OnA4 ? "Trong Canon Service giữ ISO A4. FlowPOS sẽ đặt hóa đơn A5 ở giữa trang A4." : `Trong hộp thoại máy in, chọn khổ ${paperSize}, tỷ lệ 100% và lề mặc định.`} Tài liệu sẽ chờ nội dung và QR tải xong trước khi mở bản in.</p>
+        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">{paperSize === "A5" && /Android/i.test(window.navigator.userAgent) ? "FlowPOS sẽ tạo ảnh hóa đơn A5 300 DPI. Trong bảng Chia sẻ, chọn Canon PRINT; sau đó chọn Output Size A5 và nạp giấy A5 vào máy." : `Trong hộp thoại máy in, chọn khổ ${paperSize}, tỷ lệ 100% và lề mặc định.`}</p>
+        {printMessage && <p role="status" className="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-bold leading-5 text-blue-800">{printMessage}</p>}
 
         <div className="mt-5 flex justify-end gap-3 border-t border-slate-100 pt-4">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600">Hủy</button>
