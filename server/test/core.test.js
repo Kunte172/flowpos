@@ -173,8 +173,12 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(printDialog, /Hóa đơn A5/);
   assert.match(printDialog, /createPortal/);
   assert.match(printDialog, /flowpos-print-portal/);
-  assert.match(printDialog, /Background graphics/);
-  assert.equal((printDialog.match(/window\.print\(\)/g) || []).length, 1);
+  assert.match(printDialog, /waitForPrintDocument/);
+  assert.match(printDialog, /frame\.contentWindow\.print\(\)/);
+  assert.match(printDialog, /Tương thích Canon Android/);
+  assert.match(printDialog, /driverPaper/);
+  assert.match(printDialog, /@page \{ size: \$\{driverPaper\} portrait/);
+  assert.equal((printDialog.match(/\.print\(\)/g) || []).length, 1);
   assert.match(vietQr, /qr_only\.png/);
   assert.match(printCss, /@page flowpos-a4 \{ size: A4 portrait; margin: 12mm; \}/);
   assert.match(printCss, /@page flowpos-a5 \{ size: A5 portrait; margin: 8mm; \}/);

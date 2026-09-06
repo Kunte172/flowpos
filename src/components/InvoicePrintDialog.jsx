@@ -1,5 +1,5 @@
 import { Check, FileText, Printer, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import InvoiceDocument from "./InvoiceDocument";
 
@@ -7,6 +7,24 @@ const formats = [
   { id: "A4", title: "Hóa đơn A4", description: "Chữ và bảng lớn, phù hợp lưu hồ sơ hoặc hóa đơn nhiều mặt hàng." },
   { id: "A5", title: "Hóa đơn A5", description: "Bố cục nhỏ gọn theo mẫu hóa đơn cửa hàng hiện tại." },
 ];
+
+function waitForElementLoad(element) {
+  if (element.tagName === "IMG" && element.complete) return Promise.resolve();
+  if (element.tagName === "LINK" && element.sheet) return Promise.resolve();
+  return new Promise((resolve) => {
+    const finish = () => resolve();
+    element.addEventListener("load", finish, { once: true });
+    element.addEventListener("error", finish, { once: true });
+    window.setTimeout(finish, 8_000);
+  });
+}
+
+async function waitForPrintDocument(frame) {
+  const printDocument = frame.contentDocument;
+  await Promise.all([...printDocument.querySelectorAll('link[rel="stylesheet"], img')].map(waitForElementLoad));
+  await printDocument.fonts?.ready;
+  await new Promise((resolve) => frame.contentWindow.requestAnimationFrame(() => frame.contentWindow.requestAnimationFrame(resolve)));
+}
 
 export default function InvoicePrintDialog({
   open,
@@ -20,23 +38,69 @@ export default function InvoicePrintDialog({
 }) {
   const [paperSize, setPaperSize] = useState("A5");
   const [printing, setPrinting] = useState(false);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const finish = () => {
-      setPrinting(false);
-      onClose();
-    };
-    window.addEventListener("afterprint", finish);
-    return () => window.removeEventListener("afterprint", finish);
-  }, [open, onClose]);
+  const [a5OnA4, setA5OnA4] = useState(() => /Android/i.test(window.navigator.userAgent));
+  const printFrameRef = useRef(null);
 
   if (!open || !order) return null;
 
-  const printInvoice = () => {
+  const printInvoice = async () => {
     if (printing) return;
     setPrinting(true);
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.print()));
+    const source = document.getElementById("flowpos-print-portal");
+    if (!source) {
+      setPrinting(false);
+      return;
+    }
+
+    printFrameRef.current?.remove();
+    const frame = document.createElement("iframe");
+    frame.title = "Tài liệu in hóa đơn FlowPOS";
+    frame.setAttribute("aria-hidden", "true");
+    frame.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;background:white;";
+    document.body.appendChild(frame);
+    printFrameRef.current = frame;
+
+    const printDocument = frame.contentDocument;
+    printDocument.open();
+    printDocument.write(`<!doctype html><html lang="vi"><head><meta charset="UTF-8"><base href="${window.location.origin}/"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>`);
+    printDocument.close();
+
+    document.querySelectorAll('link[rel="stylesheet"], style').forEach((node) => printDocument.head.appendChild(node.cloneNode(true)));
+    const printRoot = source.cloneNode(true);
+    printRoot.removeAttribute("aria-hidden");
+    printDocument.body.appendChild(printRoot);
+
+    const driverPaper = paperSize === "A5" && a5OnA4 ? "A4" : paperSize;
+    const margin = driverPaper === "A4" ? "12mm" : "8mm";
+    const invoiceWidth = paperSize === "A4" ? "186mm" : "132mm";
+    const override = printDocument.createElement("style");
+    override.textContent = `
+      @page { size: ${driverPaper} portrait; margin: ${margin}; }
+      html, body { margin: 0 !important; background: #fff !important; }
+      body > #flowpos-print-portal { display: block !important; }
+      .invoice-print-root { page: auto !important; width: ${invoiceWidth} !important; max-width: ${invoiceWidth} !important; margin: 0 auto !important; }
+    `;
+    printDocument.head.appendChild(override);
+
+    try {
+      await waitForPrintDocument(frame);
+      const finish = () => {
+        setPrinting(false);
+        onClose();
+        window.setTimeout(() => {
+          frame.remove();
+          if (printFrameRef.current === frame) printFrameRef.current = null;
+        }, 1_500);
+      };
+      frame.contentWindow.addEventListener("afterprint", finish, { once: true });
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+      window.setTimeout(() => setPrinting(false), 15_000);
+    } catch {
+      frame.remove();
+      printFrameRef.current = null;
+      setPrinting(false);
+    }
   };
 
   const printPortal = createPortal(
@@ -72,7 +136,12 @@ export default function InvoicePrintDialog({
           </button>)}
         </div>
 
-        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">Trong hộp thoại máy in, chọn đúng khổ {paperSize}, tỷ lệ 100%, lề “Mặc định”, bật “Background graphics” và bỏ “Headers and footers”. FlowPOS đã chừa vùng an toàn để tránh mất mép nội dung.</p>
+        {paperSize === "A5" && <label className="mt-4 flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950">
+          <input type="checkbox" checked={a5OnA4} onChange={(event) => setA5OnA4(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-blue-600" />
+          <span><strong className="block">Tương thích Canon Android</strong><span className="mt-1 block text-xs font-semibold leading-5 text-blue-800">In bố cục A5 trên giấy A4 để dùng được khi Canon Service chỉ hiện ISO A4. Sau khi in có thể cắt đôi tờ giấy.</span></span>
+        </label>}
+
+        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">{paperSize === "A5" && a5OnA4 ? "Trong Canon Service giữ ISO A4. FlowPOS sẽ đặt hóa đơn A5 ở giữa trang A4." : `Trong hộp thoại máy in, chọn khổ ${paperSize}, tỷ lệ 100% và lề mặc định.`} Tài liệu sẽ chờ nội dung và QR tải xong trước khi mở bản in.</p>
 
         <div className="mt-5 flex justify-end gap-3 border-t border-slate-100 pt-4">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600">Hủy</button>
