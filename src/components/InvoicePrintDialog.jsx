@@ -2,7 +2,7 @@ import { Check, FileText, Printer, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import InvoiceDocument from "./InvoiceDocument";
-import { shareA5Invoice } from "../utils/invoiceCanvas";
+import { shareInvoice } from "../utils/invoiceCanvas";
 
 const formats = [
   { id: "A4", title: "Hóa đơn A4", description: "Chữ và bảng lớn, phù hợp lưu hồ sơ hoặc hóa đơn nhiều mặt hàng." },
@@ -54,11 +54,13 @@ export default function InvoicePrintDialog({
       return;
     }
 
-    if (paperSize === "A5" && /Android/i.test(window.navigator.userAgent)) {
+    if (/Android/i.test(window.navigator.userAgent)) {
       try {
-        const result = await shareA5Invoice(source, order.id);
+        const result = await shareInvoice(source, order.id, paperSize);
         if (result === "downloaded") {
-          setPrintMessage("Đã tải PDF A4 có nội dung A5. Mở Canon PRINT → chọn PDF → Output Size A4 → nạp giấy A5 căn giữa khay.");
+          setPrintMessage(paperSize === "A4"
+            ? "Đã tải PDF A4. Mở Canon PRINT → chọn PDF → Output Size A4 → nạp giấy A4."
+            : "Đã tải PDF A4 có nội dung A5. Mở Canon PRINT → chọn PDF → Output Size A4 → nạp giấy A5 căn giữa khay.");
           setPrinting(false);
         } else {
           setPrinting(false);
@@ -66,7 +68,7 @@ export default function InvoicePrintDialog({
         }
       } catch (error) {
         setPrinting(false);
-        if (error?.name !== "AbortError") setPrintMessage(error.message || "Không tạo được hóa đơn A5 để gửi sang Canon PRINT.");
+        if (error?.name !== "AbortError") setPrintMessage(error.message || `Không tạo được hóa đơn ${paperSize} để gửi sang Canon PRINT.`);
       }
       return;
     }
@@ -155,7 +157,11 @@ export default function InvoicePrintDialog({
           </button>)}
         </div>
 
-        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">{paperSize === "A5" && /Android/i.test(window.navigator.userAgent) ? "FlowPOS sẽ tạo PDF khổ A4 nhưng căn nội dung vào vùng A5 ở nửa trên. Trong Canon PRINT chọn Output Size A4, bật Minimize Margins and Print và nạp giấy A5 căn giữa khay." : `Trong hộp thoại máy in, chọn khổ ${paperSize}, tỷ lệ 100% và lề mặc định.`}</p>
+        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">{/Android/i.test(window.navigator.userAgent)
+          ? (paperSize === "A4"
+            ? "FlowPOS sẽ gửi PDF A4 nguyên định dạng sang bảng Chia sẻ. Chọn Canon PRINT → Output Size A4 → nạp giấy A4."
+            : "FlowPOS sẽ tạo PDF khổ A4 nhưng căn nội dung vào vùng A5 ở nửa trên. Trong Canon PRINT chọn Output Size A4, bật Minimize Margins and Print và nạp giấy A5 căn giữa khay.")
+          : `Trong hộp thoại máy in, chọn khổ ${paperSize}, tỷ lệ 100% và lề mặc định.`}</p>
         {printMessage && <p role="status" className="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-bold leading-5 text-blue-800">{printMessage}</p>}
 
         <div className="mt-5 flex justify-end gap-3 border-t border-slate-100 pt-4">

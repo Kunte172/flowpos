@@ -188,7 +188,8 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(printDialog, /flowpos-print-portal/);
   assert.match(printDialog, /waitForPrintDocument/);
   assert.match(printDialog, /frame\.contentWindow\.print\(\)/);
-  assert.match(printDialog, /shareA5Invoice/);
+  assert.match(printDialog, /shareInvoice/);
+  assert.match(printDialog, /shareInvoice\(source, order\.id, paperSize\)/);
   assert.match(printDialog, /Output Size A4/);
   assert.match(printDialog, /driverPaper/);
   assert.match(printDialog, /@page \{ size: \$\{driverPaper\} portrait/);
@@ -199,12 +200,14 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(invoiceImage, /loadSafeImage/);
   assert.match(invoiceImage, /navigator\.share/);
   assert.match(invoiceImage, /createA4CarrierPdf/);
+  assert.match(invoiceImage, /makeA4FullPageJpeg/);
+  assert.match(invoiceImage, /COLS\[0\] \+ COLS\[1\] \+ COLS\[2\]/);
   assert.match(invoiceImage, /\/MediaBox \[0 0 595\.28 841\.89\]/);
   assert.match(invoiceImage, /a4\.width = 2480/);
   assert.match(invoiceImage, /a4\.height = 3508/);
   assert.match(invoiceImage, /application\/pdf/);
-  assert.match(invoiceImage, /setFont\(context, 48, 900\)/);
-  assert.match(invoiceImage, /Math\.max\(74,/);
+  assert.match(invoiceImage, /setFont\(context, 54, 900\)/);
+  assert.match(invoiceImage, /Math\.max\(78,/);
   assert.match(invoiceImage, /"image\/jpeg", 1/);
   assert.match(vietQr, /qr_only\.png/);
   assert.match(printCss, /@page flowpos-a4 \{ size: A4 portrait; margin: 12mm; \}/);
@@ -334,12 +337,15 @@ test("bán hàng thành công được lưu ở chuông và gửi thông báo th
 test("nhập Excel hỗ trợ 5.000 sản phẩm và chia lô Neon", async () => {
   const productRoutes = await readFile(new URL("../src/routes/products.routes.js", import.meta.url), "utf8");
   const excelTools = await readFile(new URL("../../src/components/ProductExcelTools.jsx", import.meta.url), "utf8");
+  const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
   assert.match(productRoutes, /max\(5_000\)/);
   assert.match(productRoutes, /IMPORT_CHUNK_SIZE = 200/);
   assert.match(excelTools, /tối đa 5\.000 sản phẩm/i);
   assert.match(excelTools, /Nhập\/Xuất Excel/);
   assert.match(excelTools, /if \(!open\)/);
   assert.match(excelTools, /Thu gọn/);
+  assert.match(inventory, /\["OWNER", "ADMIN"\]\.includes\(user\?\.role\)/);
+  assert.match(inventory, /canUseExcel && <ProductExcelTools/);
 });
 
 test("màn hình nhập kho mobile có tab riêng, cuộn độc lập và chia lô sản phẩm", async () => {
@@ -355,6 +361,9 @@ test("màn hình nhập kho mobile có tab riêng, cuộn độc lập và chia 
   assert.match(stockModal, /expandedRows/);
   assert.doesNotMatch(stockModal, />Nhà phân phối</);
   assert.doesNotMatch(stockModal, />Điện thoại NPP</);
+  assert.match(stockModal, /text-3xl/);
+  assert.match(stockModal, /h-14 text-lg/);
+  assert.match(stockModal, /text-lg font-extrabold text-white/);
 });
 
 test("kho dùng card trên điện thoại và ẩn nhà phân phối khỏi luồng hằng ngày", async () => {

@@ -16,9 +16,10 @@ export default function InventoryPage() {
   const {
     products, receiveStock, createProduct, updateProduct, deleteProduct, importProducts,
   } = useApp();
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const canUpdateStock = can(PERMISSIONS.INVENTORY_UPDATE);
   const canManageProducts = can(PERMISSIONS.PRODUCTS_MANAGE);
+  const canUseExcel = ["OWNER", "ADMIN"].includes(user?.role);
   const [query, setQuery] = useState("");
   const [onlyLow, setOnlyLow] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
@@ -88,7 +89,7 @@ export default function InventoryPage() {
 
       {(message || error) && <div role="status" className={`rounded-xl px-4 py-3 text-sm font-semibold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{error || message}</div>}
 
-      <ProductExcelTools products={products} canManage={canManageProducts} onImport={importProducts} />
+      {canUseExcel && <ProductExcelTools products={products} canManage onImport={importProducts} />}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center gap-2 border-b border-slate-100 p-3"><SearchField value={query} onChange={setQuery} ariaLabel="Tìm vật tư" className="flex-1" /><select aria-label="Số sản phẩm mỗi trang" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-slate-600"><option value="20">20/trang</option><option value="50">50/trang</option><option value="100">100/trang</option></select></div>
