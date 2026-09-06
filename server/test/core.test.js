@@ -191,6 +191,9 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(invoiceImage, /a4\.width = 2480/);
   assert.match(invoiceImage, /a4\.height = 3508/);
   assert.match(invoiceImage, /application\/pdf/);
+  assert.match(invoiceImage, /setFont\(context, 48, 900\)/);
+  assert.match(invoiceImage, /Math\.max\(74,/);
+  assert.match(invoiceImage, /"image\/jpeg", 1/);
   assert.match(vietQr, /qr_only\.png/);
   assert.match(printCss, /@page flowpos-a4 \{ size: A4 portrait; margin: 12mm; \}/);
   assert.match(printCss, /@page flowpos-a5 \{ size: A5 portrait; margin: 8mm; \}/);
