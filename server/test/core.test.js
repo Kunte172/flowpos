@@ -197,7 +197,7 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(invoiceImage, /const PAGE_WIDTH = 1748/);
   assert.match(invoiceImage, /const PAGE_HEIGHT = 2480/);
   assert.match(invoiceImage, /A4: \{[\s\S]*side: 72, top: 46/);
-  assert.match(invoiceImage, /A5: \{[\s\S]*side: 59, top: 83/);
+  assert.match(invoiceImage, /A5: \{[\s\S]*side: 0, top: 24/);
   assert.doesNotMatch(invoiceImage, /foreignObject/);
   assert.match(invoiceImage, /loadSafeImage/);
   assert.match(invoiceImage, /navigator\.share/);
@@ -209,11 +209,15 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(invoiceImage, /a4\.height = 3508/);
   assert.match(invoiceImage, /application\/pdf/);
   assert.match(invoiceImage, /storeTitleSize: 54/);
-  assert.match(invoiceImage, /storeTitleSize: 68/);
+  assert.match(invoiceImage, /storeTitleSize: 58/);
   assert.match(invoiceImage, /tableHeaderSize: 30/);
   assert.match(invoiceImage, /tableHeaderSize: 38/);
   assert.match(invoiceImage, /bodySize: 33, numericSize: 33/);
   assert.match(invoiceImage, /bodySize: 48, numericSize: 41/);
+  assert.match(invoiceImage, /tableHeaderHeight: 60/);
+  assert.match(invoiceImage, /rowMin: 60, discountRowMin: 84/);
+  assert.match(invoiceImage, /measureClosingHeight/);
+  assert.match(invoiceImage, /parsed\.discounts\.join\("   \|   "\)/);
   assert.match(invoiceImage, /drawPriceCell/);
   assert.match(invoice, /normalizedPaperSize === "a5" && item\.discountAmount > 0/);
   assert.match(invoice, /normalizedPaperSize === "a4" && item\.discountAmount > 0/);
@@ -224,7 +228,9 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(printCss, /body > #flowpos-print-portal/);
   assert.match(printCss, /position: static !important/);
   assert.match(printCss, /font-family: Arial, Helvetica, sans-serif/);
-  assert.match(printCss, /padding: 7mm 5mm/);
+  assert.match(printCss, /padding: 2mm 0/);
+  assert.match(printCss, /\.invoice-a5-summary-group \{ break-inside: avoid; page-break-inside: avoid; \}/);
+  assert.match(invoice, /className="invoice-a5-summary-group"/);
   assert.match(printCss, /width: 22mm; height: 22mm/);
   assert.match(printCss, /opacity: 1 !important/);
   assert.match(printCss, /background: #fed7aa !important/);

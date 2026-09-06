@@ -85,13 +85,15 @@ export default function InvoiceDocument({
       </tfoot>
     </table>
 
-    {(order.itemDiscountAmount > 0 || order.discountAmount > 0) && <div className="invoice-a5-discount">
-      <span>Tiền hàng: {money(order.grossSubtotal || order.subtotal + (order.itemDiscountAmount || 0))}</span>
-      {order.itemDiscountAmount > 0 && <span>CK mặt hàng: -{money(order.itemDiscountAmount)}</span>}
-      {order.discountAmount > 0 && <span>CK hóa đơn: -{money(order.discountAmount)}</span>}
-    </div>}
+    <section className="invoice-a5-summary-group">
+      {(order.itemDiscountAmount > 0 || order.discountAmount > 0) && <div className="invoice-a5-discount">
+        <span>Tiền hàng: {money(order.grossSubtotal || order.subtotal + (order.itemDiscountAmount || 0))}</span>
+        {order.itemDiscountAmount > 0 && <span>CK mặt hàng: -{money(order.itemDiscountAmount)}</span>}
+        {order.discountAmount > 0 && <span>CK hóa đơn: -{money(order.discountAmount)}</span>}
+      </div>}
 
-    <p className="invoice-a5-words"><strong>Thành tiền (bằng chữ):</strong> {vietnameseMoneyWords(order.total)}.</p>
+      <p className="invoice-a5-words"><strong>Thành tiền (bằng chữ):</strong> {vietnameseMoneyWords(order.total)}.</p>
+    </section>
 
     {showInvoiceQr && invoiceQrUrl && <section className="invoice-a5-order-qr">
       <img src={invoiceQrUrl} alt={`VietQR dành riêng cho hóa đơn ${order.id}`} />

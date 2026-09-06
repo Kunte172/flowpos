@@ -34,7 +34,7 @@ button { cursor: pointer; }
   width: min(148mm, 100%);
   min-height: 210mm;
   margin: 0 auto;
-  padding: 7mm 5mm;
+  padding: 2mm 0;
   background: white;
   color: #111827;
   font-family: Arial, Helvetica, sans-serif;
@@ -60,14 +60,15 @@ button { cursor: pointer; }
 .invoice-a5-title h2 {
   margin: 0 0 1mm;
   color: #991b1b;
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 900;
   line-height: 1.08;
   text-transform: uppercase;
 }
 
 .invoice-a5-store p,
-.invoice-a5-title p { margin: 0.4mm 0; font-size: 11px; font-weight: 900; }
+.invoice-a5-title h2 { margin-bottom: .2mm; }
+.invoice-a5-title p { margin: 0.1mm 0; font-size: 11px; font-weight: 900; }
 .invoice-a5-store .invoice-a5-bank { margin-top: 1mm; font-weight: 700; }
 .invoice-a5-title { text-align: center; }
 
@@ -91,7 +92,7 @@ button { cursor: pointer; }
 
 .invoice-a5-table { width: 100%; margin-top: 1mm; border-collapse: collapse; table-layout: fixed; }
 .invoice-a5-table th,
-.invoice-a5-table td { border: 1.25px solid #7f1d1d; padding: 1.4mm 1mm; vertical-align: top; overflow-wrap: anywhere; }
+.invoice-a5-table td { border: 1.25px solid #7f1d1d; padding: .4mm .6mm; vertical-align: top; overflow-wrap: anywhere; }
 .invoice-a5-table td { color: #111827; font-size: 16px; font-weight: 900; }
 .invoice-a5-table th { background: #fed7aa; color: #7f1d1d; font-size: 11px; font-weight: 900; text-align: center; text-transform: uppercase; }
 .invoice-a5-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
@@ -114,6 +115,8 @@ button { cursor: pointer; }
 .invoice-grand-total { font-size: 18px; font-weight: 900; }
 
 .invoice-a5-discount { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2mm 6mm; margin-top: 1.5mm; color: #111827; font-size: 13px; font-weight: 900; }
+.invoice-paper-a5 .invoice-a5-discount { flex-wrap: nowrap; gap: 4mm; white-space: nowrap; }
+.invoice-a5-summary-group { break-inside: avoid; page-break-inside: avoid; }
 .invoice-a5-words { min-height: 8mm; margin: 2mm 0 0; padding: 2mm 0; border-bottom: 1.25px solid #7f1d1d; color: #111827; font-weight: 900; }
 
 .invoice-a5-order-qr {

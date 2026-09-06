@@ -16,22 +16,22 @@ const PRINT_PROFILES = {
     totalLabelSize: 34, totalNumericSize: 34, totalHeight: 74,
     summarySize: 30, summaryLine: 38, summaryGap: 44,
     wordsSize: 31, wordsLine: 40, wordsAfter: 20, footerSize: 29, footerGap: 40, footerLine: 36,
-    closingBase: 470, bottomGuard: 120,
+    bottomGuard: 120,
   },
   A5: {
-    side: 59, top: 83, cols: [70, 646, 140, 175, 270, 329],
-    storeWidth: 610, storeTitleSize: 68, storeTitleY: 83, storeTitleLine: 72,
-    storeTextSize: 38, storeTextY: 250, storeTextGap: 55, storeTextLine: 44,
-    qrY: 83, invoiceTitleSize: 65, invoiceTitleY: 87, invoiceTitleLine: 70,
-    serviceSize: 34, serviceY: 245, serviceGap: 46, serviceLine: 40,
-    headerRuleY: 437, headerEndY: 469,
+    side: 0, top: 24, cols: [75, 692, 150, 188, 290, 353],
+    storeWidth: 670, storeTitleSize: 58, storeTitleY: 28, storeTitleLine: 64,
+    storeTextSize: 38, storeTextY: 132, storeTextGap: 48, storeTextLine: 42,
+    qrY: 24, invoiceTitleSize: 60, invoiceTitleY: 32, invoiceTitleLine: 66,
+    serviceSize: 34, serviceY: 140, serviceGap: 42, serviceLine: 38,
+    headerRuleY: 346, headerEndY: 376,
     metaSize: 48, metaGap: 64, metaLine: 56, metaHeight: 148,
-    tableHeaderSize: 38, tableHeaderHeight: 94, tableHeaderLine: 44,
-    bodySize: 48, numericSize: 41, bodyLine: 54, rowMin: 108, discountRowMin: 128,
-    totalLabelSize: 48, totalNumericSize: 41, totalHeight: 96,
+    tableHeaderSize: 38, tableHeaderHeight: 60, tableHeaderLine: 44,
+    bodySize: 48, numericSize: 41, bodyLine: 54, rowMin: 60, discountRowMin: 84,
+    totalLabelSize: 48, totalNumericSize: 41, totalHeight: 60,
     summarySize: 40, summaryLine: 48, summaryGap: 54,
     wordsSize: 44, wordsLine: 52, wordsAfter: 24, footerSize: 42, footerGap: 50, footerLine: 46,
-    closingBase: 560, bottomGuard: 140,
+    bottomGuard: 80,
   },
 };
 
@@ -220,13 +220,14 @@ function drawPriceCell(context, price, discount, x, y, width, height, profile) {
   context.strokeRect(x, y, width, height);
   setFont(context, profile.numericSize, 900);
   const priceWidth = Math.min(context.measureText(price).width, width - 24);
-  const priceY = discount ? y + 18 : y + Math.max(12, (height - profile.bodyLine) / 2);
+  const compactA5 = profile === PRINT_PROFILES.A5;
+  const priceY = discount ? y + (compactA5 ? 6 : 18) : y + Math.max(6, (height - profile.bodyLine) / 2);
   context.fillText(price, x + width - 12 - priceWidth, priceY, width - 24);
   if (discount) {
-    setFont(context, 30, 900);
+    setFont(context, compactA5 ? 26 : 30, 900);
     const discountWidth = Math.min(context.measureText(discount).width, width - 24);
     context.fillStyle = "#064e3b";
-    context.fillText(discount, x + width - 12 - discountWidth, priceY + 60, width - 24);
+    context.fillText(discount, x + width - 12 - discountWidth, priceY + (compactA5 ? 46 : 60), width - 24);
   }
 }
 
@@ -262,7 +263,12 @@ function drawClosing(context, parsed, invoice, orderQr, startY, profile) {
   let y = startY;
   if (parsed.discounts.length) {
     setFont(context, profile.summarySize, 900);
-    parsed.discounts.forEach((line) => { drawWrapped(context, line, profile.side, y, contentWidth(profile), profile.summaryLine); y += profile.summaryGap; });
+    if (profile === PRINT_PROFILES.A5) {
+      context.fillText(parsed.discounts.join("   |   "), profile.side, y, contentWidth(profile));
+      y += profile.summaryGap;
+    } else {
+      parsed.discounts.forEach((line) => { drawWrapped(context, line, profile.side, y, contentWidth(profile), profile.summaryLine); y += profile.summaryGap; });
+    }
   }
   y += 12;
   setFont(context, profile.wordsSize, 900);
@@ -280,6 +286,16 @@ function drawClosing(context, parsed, invoice, orderQr, startY, profile) {
   setFont(context, profile.footerSize, 900);
   parsed.buyer.forEach((line, index) => drawWrapped(context, line, profile.side, y + (index * profile.footerGap), half, profile.footerLine, { align: "center" }));
   parsed.seller.forEach((line, index) => drawWrapped(context, line, profile.side + half, y + (index * profile.footerGap), half, profile.footerLine, { align: "center" }));
+}
+
+function measureClosingHeight(context, parsed, orderQr, profile) {
+  const summaryHeight = parsed.discounts.length
+    ? (profile === PRINT_PROFILES.A5 ? profile.summaryGap : parsed.discounts.length * profile.summaryGap)
+    : 0;
+  setFont(context, profile.wordsSize, 900);
+  const wordsHeight = wrapLines(context, parsed.words, contentWidth(profile)).length * profile.wordsLine;
+  const footerHeight = Math.max(parsed.buyer.length, parsed.seller.length, 1) * profile.footerGap;
+  return summaryHeight + 12 + wordsHeight + profile.wordsAfter + 28 + (orderQr ? 290 : 0) + footerHeight;
 }
 
 function canvasToBlob(canvas, type = "image/png", quality) {
@@ -387,8 +403,8 @@ export async function createInvoicePdf(printPortal, orderId, paperSize = "A5") {
     if (y + height > PAGE_HEIGHT - profile.bottomGuard) { page = makePage(); pages.push(page); y = drawTableHeader(page.context, profile.top, profile); }
     y = drawDataRow(page.context, row, y, height, profile);
   });
-  const closingHeight = profile.closingBase + (parsed.discounts.length * profile.summaryGap) + (orderQr ? 320 : 0);
-  if (y + profile.totalHeight + closingHeight > PAGE_HEIGHT - profile.side) { page = makePage(); pages.push(page); y = drawTableHeader(page.context, profile.top, profile); }
+  const closingHeight = measureClosingHeight(page.context, parsed, orderQr, profile);
+  if (y + profile.totalHeight + 24 + closingHeight > PAGE_HEIGHT - profile.side) { page = makePage(); pages.push(page); y = drawTableHeader(page.context, profile.top, profile); }
   y = drawTotalRow(page.context, parsed.total, y, profile) + 24;
   drawClosing(page.context, parsed, invoice, orderQr, y, profile);
   const safeOrderId = String(orderId || "hoa-don").replace(/[^a-z0-9_-]+/gi, "-");
