@@ -1,0 +1,267 @@
+const PAGE_WIDTH = 1748;
+const PAGE_HEIGHT = 2480;
+const MARGIN = 72;
+const CONTENT_WIDTH = PAGE_WIDTH - (MARGIN * 2);
+const FONT = "Arial, sans-serif";
+
+function textOf(root, selector) {
+  return root?.querySelector(selector)?.textContent?.replace(/\s+/g, " ").trim() || "";
+}
+
+function texts(root, selector) {
+  return [...(root?.querySelectorAll(selector) || [])].map((node) => node.textContent?.replace(/\s+/g, " ").trim() || "");
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function loadSafeImage(url) {
+  if (!url) return null;
+  try {
+    const response = await fetch(url, { mode: "cors", credentials: "omit", cache: "no-store" });
+    if (!response.ok) return null;
+    const dataUrl = await blobToDataUrl(await response.blob());
+    return await new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => resolve(null);
+      image.src = dataUrl;
+    });
+  } catch {
+    return null;
+  }
+}
+
+function makePage() {
+  const canvas = document.createElement("canvas");
+  canvas.width = PAGE_WIDTH;
+  canvas.height = PAGE_HEIGHT;
+  const context = canvas.getContext("2d", { alpha: false });
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+  context.textBaseline = "top";
+  context.fillStyle = "#111827";
+  return { canvas, context };
+}
+
+function setFont(context, size, weight = 700) {
+  context.font = `${weight} ${size}px ${FONT}`;
+  context.fillStyle = "#111827";
+}
+
+function wrapLines(context, text, maxWidth) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  if (!words.length) return [""];
+  const lines = [];
+  let line = words[0];
+  for (let index = 1; index < words.length; index += 1) {
+    const candidate = `${line} ${words[index]}`;
+    if (context.measureText(candidate).width <= maxWidth) line = candidate;
+    else { lines.push(line); line = words[index]; }
+  }
+  lines.push(line);
+  return lines;
+}
+
+function drawWrapped(context, text, x, y, maxWidth, lineHeight, options = {}) {
+  const lines = wrapLines(context, text, maxWidth);
+  const limited = options.maxLines ? lines.slice(0, options.maxLines) : lines;
+  limited.forEach((line, index) => {
+    let drawX = x;
+    const width = context.measureText(line).width;
+    if (options.align === "center") drawX = x + ((maxWidth - width) / 2);
+    if (options.align === "right") drawX = x + maxWidth - width;
+    context.fillText(line, drawX, y + (index * lineHeight));
+  });
+  return limited.length * lineHeight;
+}
+
+function drawRule(context, y) {
+  context.strokeStyle = "#111827";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(MARGIN, y);
+  context.lineTo(PAGE_WIDTH - MARGIN, y);
+  context.stroke();
+}
+
+function drawHeader(context, invoice, generalQr) {
+  const store = invoice.querySelector(".invoice-a5-store");
+  const title = invoice.querySelector(".invoice-a5-title");
+  const storeWidth = 600;
+  const qrSize = 300;
+  const qrX = MARGIN + storeWidth + 12;
+  const titleX = qrX + qrSize + 32;
+  const titleWidth = PAGE_WIDTH - MARGIN - titleX;
+  setFont(context, 38, 900);
+  drawWrapped(context, textOf(store, "h1"), MARGIN, 72, storeWidth - 20, 42, { maxLines: 2 });
+  setFont(context, 22, 700);
+  texts(store, "p").forEach((line, index) => drawWrapped(context, line, MARGIN, 164 + (index * 34), storeWidth - 20, 29, { maxLines: 1 }));
+  if (generalQr) context.drawImage(generalQr, qrX, 58, qrSize, qrSize);
+  else {
+    context.strokeStyle = "#111827";
+    context.lineWidth = 3;
+    context.strokeRect(qrX, 58, qrSize, qrSize);
+    setFont(context, 22, 700);
+    drawWrapped(context, "QR không tải được", qrX + 16, 180, qrSize - 32, 28, { align: "center" });
+  }
+  setFont(context, 36, 900);
+  drawWrapped(context, textOf(title, "h2"), titleX, 76, titleWidth, 42, { align: "center", maxLines: 2 });
+  setFont(context, 20, 700);
+  texts(title, "p").forEach((line, index) => drawWrapped(context, line, titleX, 164 + (index * 31), titleWidth, 27, { align: "center", maxLines: 1 }));
+  drawRule(context, 382);
+  return 408;
+}
+
+function drawMeta(context, invoice, y) {
+  const values = texts(invoice, ".invoice-a5-meta p");
+  setFont(context, 25, 700);
+  const width = (CONTENT_WIDTH - 34) / 2;
+  values.forEach((value, index) => drawWrapped(context, value, MARGIN + ((index % 2) * (width + 34)), y + (Math.floor(index / 2) * 42), width, 31, { maxLines: 1 }));
+  return y + 100;
+}
+
+const COLS = [72, 620, 138, 170, 270, 334];
+const HEADERS = ["TT", "TÊN HÀNG", "ĐVT", "S.LƯỢNG", "ĐƠN GIÁ", "THÀNH TIỀN"];
+
+function drawCell(context, text, x, y, width, height, options = {}) {
+  context.strokeStyle = "#111827";
+  context.lineWidth = 2.5;
+  context.strokeRect(x, y, width, height);
+  setFont(context, options.size || 23, options.weight || 700);
+  const lines = wrapLines(context, text, width - 20);
+  const lineHeight = options.lineHeight || 29;
+  const top = y + Math.max(10, (height - (lines.length * lineHeight)) / 2);
+  lines.forEach((line, index) => {
+    const measured = context.measureText(line).width;
+    let drawX = x + 10;
+    if (options.align === "center") drawX = x + ((width - measured) / 2);
+    if (options.align === "right") drawX = x + width - 10 - measured;
+    context.fillText(line, drawX, top + (index * lineHeight));
+  });
+}
+
+function drawTableHeader(context, y) {
+  context.fillStyle = "#d1d5db";
+  context.fillRect(MARGIN, y, CONTENT_WIDTH, 58);
+  let x = MARGIN;
+  HEADERS.forEach((header, index) => { drawCell(context, header, x, y, COLS[index], 58, { size: 21, weight: 900, align: "center" }); x += COLS[index]; });
+  return y + 58;
+}
+
+function parseInvoice(invoice) {
+  return {
+    rows: [...invoice.querySelectorAll(".invoice-a5-table tbody tr")].map((row) => texts(row, "td")),
+    total: texts(invoice, ".invoice-a5-table tfoot td"),
+    discounts: texts(invoice, ".invoice-a5-discount span"),
+    words: textOf(invoice, ".invoice-a5-words"),
+    buyer: texts(invoice.querySelector(".invoice-a5-footer div:first-child"), "strong, span"),
+    seller: texts(invoice.querySelector(".invoice-a5-footer div:last-child"), "p, strong, span"),
+  };
+}
+
+function rowHeight(context, cells) {
+  setFont(context, 23, 700);
+  return Math.max(58, (wrapLines(context, cells[1] || "", COLS[1] - 20).length * 29) + 20);
+}
+
+function drawDataRow(context, cells, y, height) {
+  let x = MARGIN;
+  cells.forEach((cell, index) => {
+    drawCell(context, cell, x, y, COLS[index], height, { align: index === 1 ? "left" : (index >= 3 ? "right" : "center"), weight: index === 5 ? 900 : 700 });
+    x += COLS[index];
+  });
+  return y + height;
+}
+
+function drawTotalRow(context, total, y) {
+  const normalized = total.length === 4 ? [total[0], "", "", total[1], total[2], total[3]] : total;
+  context.fillStyle = "#d1d5db";
+  context.fillRect(MARGIN, y, CONTENT_WIDTH, 64);
+  let x = MARGIN;
+  normalized.forEach((cell, index) => { drawCell(context, cell, x, y, COLS[index], 64, { align: index === 0 ? "center" : "right", weight: 900 }); x += COLS[index]; });
+  return y + 64;
+}
+
+function drawClosing(context, parsed, invoice, orderQr, startY) {
+  let y = startY;
+  if (parsed.discounts.length) {
+    setFont(context, 23, 800);
+    parsed.discounts.forEach((line) => { drawWrapped(context, line, MARGIN, y, CONTENT_WIDTH, 30); y += 34; });
+  }
+  y += 12;
+  setFont(context, 25, 800);
+  y += drawWrapped(context, parsed.words, MARGIN, y, CONTENT_WIDTH, 32) + 16;
+  drawRule(context, y);
+  y += 28;
+  if (orderQr) {
+    const size = 260;
+    context.drawImage(orderQr, MARGIN, y, size, size);
+    setFont(context, 23, 800);
+    drawWrapped(context, textOf(invoice, ".invoice-a5-order-qr div"), MARGIN + size + 28, y + 60, CONTENT_WIDTH - size - 28, 31);
+    y += size + 30;
+  }
+  const half = CONTENT_WIDTH / 2;
+  setFont(context, 24, 800);
+  parsed.buyer.forEach((line, index) => drawWrapped(context, line, MARGIN, y + (index * 34), half, 30, { align: "center" }));
+  parsed.seller.forEach((line, index) => drawWrapped(context, line, MARGIN + half, y + (index * 34), half, 30, { align: "center" }));
+}
+
+function canvasToBlob(canvas) {
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Không tạo được tệp hóa đơn A5.")), "image/png"));
+}
+
+function downloadFiles(files) {
+  files.forEach((file, index) => window.setTimeout(() => {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.name;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2_000);
+  }, index * 300));
+}
+
+export async function createA5InvoiceFiles(printPortal, orderId) {
+  const invoice = printPortal?.querySelector(".invoice-document");
+  if (!invoice) throw new Error("Không tìm thấy nội dung hóa đơn để xuất A5.");
+  const [generalQr, orderQr] = await Promise.all([
+    loadSafeImage(invoice.querySelector(".invoice-a5-general-qr img")?.src),
+    loadSafeImage(invoice.querySelector(".invoice-a5-order-qr img")?.src),
+  ]);
+  const parsed = parseInvoice(invoice);
+  const pages = [makePage()];
+  let page = pages[0];
+  let y = drawMeta(page.context, invoice, drawHeader(page.context, invoice, generalQr));
+  y = drawTableHeader(page.context, y);
+  parsed.rows.forEach((cells) => {
+    const height = rowHeight(page.context, cells);
+    if (y + height > PAGE_HEIGHT - 120) { page = makePage(); pages.push(page); y = drawTableHeader(page.context, MARGIN); }
+    y = drawDataRow(page.context, cells, y, height);
+  });
+  const closingHeight = 430 + (parsed.discounts.length * 34) + (orderQr ? 290 : 0);
+  if (y + 64 + closingHeight > PAGE_HEIGHT - MARGIN) { page = makePage(); pages.push(page); y = drawTableHeader(page.context, MARGIN); }
+  y = drawTotalRow(page.context, parsed.total, y) + 24;
+  drawClosing(page.context, parsed, invoice, orderQr, y);
+  const safeOrderId = String(orderId || "hoa-don").replace(/[^a-z0-9_-]+/gi, "-");
+  const files = [];
+  for (let index = 0; index < pages.length; index += 1) {
+    const suffix = pages.length > 1 ? `-trang-${index + 1}` : "";
+    files.push(new File([await canvasToBlob(pages[index].canvas)], `hoa-don-${safeOrderId}-A5${suffix}.png`, { type: "image/png" }));
+  }
+  return files;
+}
+
+export async function shareA5Invoice(printPortal, orderId) {
+  const files = await createA5InvoiceFiles(printPortal, orderId);
+  const shareData = { files, title: `Hóa đơn ${orderId} khổ A5`, text: "Mở bằng Canon PRINT và chọn Output Size A5." };
+  if (navigator.share && navigator.canShare?.({ files })) { await navigator.share(shareData); return "shared"; }
+  downloadFiles(files);
+  return "downloaded";
+}

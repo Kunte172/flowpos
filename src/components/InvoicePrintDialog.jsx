@@ -2,7 +2,7 @@ import { Check, FileText, Printer, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import InvoiceDocument from "./InvoiceDocument";
-import { shareA5Invoice } from "../utils/invoiceImage";
+import { shareA5Invoice } from "../utils/invoiceCanvas";
 
 const formats = [
   { id: "A4", title: "Hóa đơn A4", description: "Chữ và bảng lớn, phù hợp lưu hồ sơ hoặc hóa đơn nhiều mặt hàng." },
