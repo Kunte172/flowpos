@@ -1,7 +1,7 @@
 import { HttpError } from "./http-error.js";
 
-const AUTO_SKU_PATTERN = /^SP(\d{5})$/;
-const AUTO_SKU_LIMIT = 99_999;
+const AUTO_SKU_PATTERN = /^SP(\d{6})$/;
+const AUTO_SKU_LIMIT = 999_999;
 
 export function nextProductSku(existingSkus) {
   const used = new Set([...existingSkus].map((sku) => String(sku || "").trim().toUpperCase()));
@@ -13,12 +13,12 @@ export function nextProductSku(existingSkus) {
   }
 
   while (nextNumber <= AUTO_SKU_LIMIT) {
-    const sku = `SP${String(nextNumber).padStart(5, "0")}`;
+    const sku = `SP${String(nextNumber).padStart(6, "0")}`;
     if (!used.has(sku)) return sku;
     nextNumber += 1;
   }
 
-  throw new HttpError(409, "Đã sử dụng hết dải mã sản phẩm tự động SP00001-SP99999.");
+  throw new HttpError(409, "Đã sử dụng hết dải mã sản phẩm tự động SP000001-SP999999.");
 }
 
 export async function fillMissingProductSkus(tx, storeId, products) {
