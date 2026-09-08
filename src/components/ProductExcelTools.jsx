@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 const loadXlsx = () => import("xlsx");
 
 const COLUMNS = [
-  { key: "sku", label: "Mã sản phẩm*", required: true },
+  { key: "sku", label: "Mã sản phẩm", required: false },
   { key: "name", label: "Tên sản phẩm*", required: true },
   { key: "category", label: "Nhóm sản phẩm*", required: true },
   { key: "unit", label: "Đơn vị*", required: true },
@@ -100,14 +100,14 @@ function parseWorkbook(arrayBuffer, XLSX) {
       const unit = String(row[indexes.unit] ?? "").trim();
       const supplierName = indexes.supplierName >= 0 ? String(row[indexes.supplierName] ?? "").trim() : "";
       const supplierPhone = indexes.supplierPhone >= 0 ? String(row[indexes.supplierPhone] ?? "").trim() : "";
-      if (sku.length < 2 || sku.length > 40) throw new Error(`Dòng ${rowNumber}: mã sản phẩm phải có 2–40 ký tự.`);
+      if (sku && (sku.length < 2 || sku.length > 40)) throw new Error(`Dòng ${rowNumber}: mã sản phẩm phải có 2–40 ký tự hoặc để trống.`);
       if (name.length < 2 || name.length > 160) throw new Error(`Dòng ${rowNumber}: tên sản phẩm phải có 2–160 ký tự.`);
       if (category.length < 2 || category.length > 80) throw new Error(`Dòng ${rowNumber}: nhóm sản phẩm phải có 2–80 ký tự.`);
       if (!unit || unit.length > 30) throw new Error(`Dòng ${rowNumber}: đơn vị không hợp lệ.`);
       if (supplierName.length > 160) throw new Error(`Dòng ${rowNumber}: nhà phân phối tối đa 160 ký tự.`);
       if (supplierPhone.length > 30) throw new Error(`Dòng ${rowNumber}: điện thoại nhà phân phối quá dài.`);
-      if (seen.has(sku)) throw new Error(`Dòng ${rowNumber}: mã ${sku} bị lặp trong file.`);
-      seen.add(sku);
+      if (sku && seen.has(sku)) throw new Error(`Dòng ${rowNumber}: mã ${sku} bị lặp trong file.`);
+      if (sku) seen.add(sku);
       products.push({
         sku,
         name,

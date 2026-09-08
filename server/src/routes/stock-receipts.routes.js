@@ -8,13 +8,14 @@ import { authenticate } from "../middleware/authenticate.js";
 import { authorizePermission } from "../middleware/authorize.js";
 import { HttpError } from "../utils/http-error.js";
 import { calculateProductPricing } from "../utils/pricing.js";
+import { fillMissingProductSkus } from "../utils/product-sku.js";
 import { writeAudit } from "../services/audit.service.js";
 
 const router = Router();
 
 const receiptItemSchema = z.object({
   productId: z.string().trim().optional().nullable(),
-  sku: z.string().trim().min(2).max(40).transform((value) => value.toUpperCase()),
+  sku: z.string().trim().max(40).optional().default("").transform((value) => value.toUpperCase()).refine((value) => !value || value.length >= 2, "Mã sản phẩm phải có ít nhất 2 ký tự."),
   name: z.string().trim().min(2).max(160),
   category: z.string().trim().min(2).max(80),
   unit: z.string().trim().min(1).max(30),
@@ -34,7 +35,7 @@ const receiptSchema = z.object({
   note: z.string().trim().max(500).optional().nullable().transform((value) => value || null),
   items: z.array(receiptItemSchema).min(1).max(200),
 }).superRefine((value, context) => {
-  const skus = value.items.map((item) => item.sku);
+  const skus = value.items.map((item) => item.sku).filter(Boolean);
   const duplicate = skus.find((sku, index) => skus.indexOf(sku) !== index);
   if (duplicate) context.addIssue({ code: "custom", path: ["items"], message: `Mã ${duplicate} bị lặp trong lần nhập kho.` });
 });
@@ -54,6 +55,7 @@ router.post("/", authenticate, authorizePermission(PERMISSIONS.INVENTORY_UPDATE)
   let result;
   try {
     result = await prisma.$transaction(async (tx) => {
+    const preparedItems = await fillMissingProductSkus(tx, storeId, input.items);
     const receipt = await tx.stockReceipt.create({
       data: {
         storeId,
@@ -67,7 +69,7 @@ router.post("/", authenticate, authorizePermission(PERMISSIONS.INVENTORY_UPDATE)
     let created = 0;
     let updated = 0;
 
-    for (const item of input.items) {
+    for (const item of preparedItems) {
       const pricing = calculateProductPricing(item);
       const current = item.productId
         ? await tx.product.findFirst({ where: { id: item.productId, storeId } })

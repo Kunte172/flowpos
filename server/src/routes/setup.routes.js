@@ -7,6 +7,7 @@ import { authenticate } from "../middleware/authenticate.js";
 import { authorizePermission } from "../middleware/authorize.js";
 import { bootstrapStore } from "../services/store-bootstrap.service.js";
 import { calculateProductPricing } from "../utils/pricing.js";
+import { fillMissingProductSkus } from "../utils/product-sku.js";
 import { writeAudit } from "../services/audit.service.js";
 
 const router = Router();
@@ -14,7 +15,7 @@ const router = Router();
 const legacyId = z.union([z.string(), z.number()]).optional();
 const legacyProductSchema = z.object({
   id: legacyId,
-  sku: z.string().trim().min(1).max(40),
+  sku: z.string().trim().max(40).default(""),
   name: z.string().trim().min(1).max(160),
   category: z.string().trim().min(1).max(80).default("Chưa phân loại"),
   supplierName: z.string().trim().min(1).max(160).default("Chưa cập nhật"),
@@ -127,8 +128,9 @@ router.post("/import-local-storage", authenticate, authorizePermission(PERMISSIO
     const productIds = new Map();
     const productsByName = new Map();
     const purchasePriceByProductId = new Map();
+    const preparedProducts = await fillMissingProductSkus(tx, storeId, input.products);
 
-    for (const item of input.products) {
+    for (const item of preparedProducts) {
       const existing = await tx.product.findUnique({ where: { storeId_sku: { storeId, sku: item.sku } } });
       const data = {
         name: item.name,

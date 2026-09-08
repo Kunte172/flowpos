@@ -7,11 +7,12 @@ import { authenticate } from "../middleware/authenticate.js";
 import { authorizeAnyPermission, authorizePermission } from "../middleware/authorize.js";
 import { HttpError } from "../utils/http-error.js";
 import { calculateProductPricing } from "../utils/pricing.js";
+import { fillMissingProductSkus } from "../utils/product-sku.js";
 import { writeAudit } from "../services/audit.service.js";
 
 const router = Router();
 const productSchema = z.object({
-  sku: z.string().trim().min(2).max(40).transform((value) => value.toUpperCase()),
+  sku: z.string().trim().max(40).optional().default("").transform((value) => value.toUpperCase()).refine((value) => !value || value.length >= 2, "Mã sản phẩm phải có ít nhất 2 ký tự."),
   name: z.string().trim().min(2).max(160),
   category: z.string().trim().min(2).max(80),
   supplierName: z.string().trim().max(160).optional().nullable().transform((value) => value || "Chưa cập nhật"),
@@ -47,53 +48,68 @@ router.get("/", authorizeAnyPermission(PERMISSIONS.POS_USE, PERMISSIONS.INVENTOR
 
 router.post("/", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
   const input = productSchema.parse(req.body);
-  const product = await prisma.product.create({ data: { ...input, ...calculateProductPricing(input), storeId: req.auth.user.storeId } });
+  const storeId = req.auth.user.storeId;
+  const product = await prisma.$transaction(async (tx) => {
+    const [prepared] = await fillMissingProductSkus(tx, storeId, [input]);
+    return tx.product.create({ data: { ...prepared, ...calculateProductPricing(prepared), storeId } });
+  }, { isolationLevel: "Serializable" });
   await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_CREATE", entityType: "Product", entityId: product.id, details: { sku: product.sku, name: product.name } });
   res.status(201).json({ product });
 }));
 
 router.post("/import", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
   const input = productImportSchema.parse(req.body);
-  const skus = input.products.map((product) => product.sku);
+  const skus = input.products.map((product) => product.sku).filter(Boolean);
   const duplicateSkus = [...new Set(skus.filter((sku, index) => skus.indexOf(sku) !== index))];
   if (duplicateSkus.length) {
     throw new HttpError(422, `File Excel có mã sản phẩm trùng: ${duplicateSkus.slice(0, 5).join(", ")}.`);
   }
 
   const storeId = req.auth.user.storeId;
-  const existing = await prisma.product.findMany({
-    where: { storeId, sku: { in: skus } },
-    select: { sku: true },
-  });
-  const existingSkus = new Set(existing.map((product) => product.sku));
+  const existingSkus = new Set();
+  const preparedProducts = [];
 
   // Chia nhỏ để 5.000 dòng không tạo một transaction quá lớn trên Render/Neon Free.
   for (let index = 0; index < input.products.length; index += IMPORT_CHUNK_SIZE) {
     const chunk = input.products.slice(index, index + IMPORT_CHUNK_SIZE);
-    await prisma.$transaction(chunk.map((product) => prisma.product.upsert({
-      where: { storeId_sku: { storeId, sku: product.sku } },
-      update: { ...product, ...calculateProductPricing(product), isActive: true },
-      create: { ...product, ...calculateProductPricing(product), storeId },
-    })));
+    const result = await prisma.$transaction(async (tx) => {
+      const prepared = await fillMissingProductSkus(tx, storeId, chunk);
+      const existing = await tx.product.findMany({ where: { storeId, sku: { in: prepared.map((product) => product.sku) } }, select: { sku: true } });
+      const chunkExistingSkus = existing.map((product) => product.sku);
+      for (const product of prepared) {
+        await tx.product.upsert({
+          where: { storeId_sku: { storeId, sku: product.sku } },
+          update: { ...product, ...calculateProductPricing(product), isActive: true },
+          create: { ...product, ...calculateProductPricing(product), storeId },
+        });
+      }
+      return { prepared, chunkExistingSkus };
+    }, { isolationLevel: "Serializable", timeout: 30_000 });
+    result.prepared.forEach((product) => preparedProducts.push(product));
+    result.chunkExistingSkus.forEach((sku) => existingSkus.add(sku));
   }
 
   await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_IMPORT", entityType: "Product", details: { total: input.products.length } });
 
   res.json({
     summary: {
-      total: input.products.length,
-      created: input.products.filter((product) => !existingSkus.has(product.sku)).length,
-      updated: input.products.filter((product) => existingSkus.has(product.sku)).length,
+      total: preparedProducts.length,
+      created: preparedProducts.filter((product) => !existingSkus.has(product.sku)).length,
+      updated: preparedProducts.filter((product) => existingSkus.has(product.sku)).length,
     },
   });
 }));
 
 router.patch("/:id", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
   const input = productUpdateSchema.parse(req.body);
-  const current = await prisma.product.findFirst({ where: { id: req.params.id, storeId: req.auth.user.storeId } });
-  if (!current) throw new HttpError(404, "Không tìm thấy vật tư.");
-  const pricing = calculateProductPricing({ ...current, ...input });
-  const product = await prisma.product.update({ where: { id: current.id }, data: { ...input, ...pricing } });
+  const storeId = req.auth.user.storeId;
+  const product = await prisma.$transaction(async (tx) => {
+    const current = await tx.product.findFirst({ where: { id: req.params.id, storeId } });
+    if (!current) throw new HttpError(404, "Không tìm thấy vật tư.");
+    const [prepared] = input.sku === "" ? await fillMissingProductSkus(tx, storeId, [{ ...input }]) : [input];
+    const pricing = calculateProductPricing({ ...current, ...prepared });
+    return tx.product.update({ where: { id: current.id }, data: { ...prepared, ...pricing } });
+  }, { isolationLevel: "Serializable" });
   await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_UPDATE", entityType: "Product", entityId: product.id, details: { sku: product.sku, name: product.name, isForSale: product.isForSale } });
   res.json({ product });
 }));

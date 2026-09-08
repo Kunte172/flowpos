@@ -14,6 +14,23 @@ const { LATEST_MIGRATION } = await import("../src/config/database.js");
 const { buildInventorySuggestions, findSupplier } = await import("../../src/utils/inventorySuggestions.js");
 const { vietnameseMoneyWords } = await import("../../src/utils/vietnameseNumber.js");
 const { matchesSearchTokens, normalizeSearch } = await import("../../src/utils/search.js");
+const { fillMissingProductSkus, nextProductSku } = await import("../src/utils/product-sku.js");
+
+test("tự cấp mã SP và giữ nguyên mã sản phẩm người dùng nhập", async () => {
+  assert.equal(nextProductSku([]), "SP00001");
+  assert.equal(nextProductSku(["SP00001", "SP00009", "PVC-021"]), "SP00010");
+
+  const tx = {
+    $executeRaw: async () => 1,
+    product: { findMany: async () => [{ sku: "SP00001" }, { sku: "SP00002" }] },
+  };
+  const products = await fillMissingProductSkus(tx, "store-1", [
+    { sku: "", name: "Ống 21" },
+    { sku: "ong-tu-chon", name: "Ống 27" },
+    { name: "Ống 34" },
+  ]);
+  assert.deepEqual(products.map((product) => product.sku), ["SP00003", "ONG-TU-CHON", "SP00004"]);
+});
 
 test("tính giá nhập và giá bán từ giá niêm yết", () => {
   assert.deepEqual(calculateProductPricing({
