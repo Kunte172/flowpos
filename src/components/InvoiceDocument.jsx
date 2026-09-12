@@ -1,7 +1,6 @@
 import { money } from "../utils/format";
 import { vietnameseMoneyWords } from "../utils/vietnameseNumber";
-
-const DEFAULT_HEADER_QR = "/flowpos-default-qr.png";
+import { DEFAULT_PAYMENT_QR_PATH, DEFAULT_PAYMENT_QR_VIEWBOX_SIZE } from "../utils/defaultPaymentQr";
 
 const legacyHeader = {
   address: "328 Tổ 13 Thạch Bàn, Long Biên, HN",
@@ -36,7 +35,7 @@ export default function InvoiceDocument({
   paperSize = "A5",
   printable = false,
 }) {
-  const bankName = paymentSettings?.bankName?.trim() || "Eximbank";
+  const bankName = paymentSettings?.bankName?.trim() || "BIDV";
   const date = invoiceDate(order.createdAt);
   const totalQuantity = order.items?.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0;
 
@@ -52,7 +51,10 @@ export default function InvoiceDocument({
       </section>
 
       <section className="invoice-a5-general-qr" aria-label="QR thanh toán chung">
-        <img src={DEFAULT_HEADER_QR} alt="QR thanh toán chung của cửa hàng" />
+        <svg viewBox={`0 0 ${DEFAULT_PAYMENT_QR_VIEWBOX_SIZE} ${DEFAULT_PAYMENT_QR_VIEWBOX_SIZE}`} role="img" aria-label="QR thanh toán chung của cửa hàng" shapeRendering="crispEdges">
+          <rect width={DEFAULT_PAYMENT_QR_VIEWBOX_SIZE} height={DEFAULT_PAYMENT_QR_VIEWBOX_SIZE} fill="#fff" />
+          <path d={DEFAULT_PAYMENT_QR_PATH} fill="#000" />
+        </svg>
       </section>
 
       <section className="invoice-a5-title">

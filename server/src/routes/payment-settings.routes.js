@@ -22,7 +22,7 @@ const settingsSchema = z.object({
 function publicSettings(store) {
   return {
     bankId: store.vietQrBankId || "",
-    bankName: store.vietQrBankName?.trim() || "Eximbank",
+    bankName: store.vietQrBankName?.trim() || "BIDV",
     accountNo: store.vietQrAccountNo || "",
     accountName: store.vietQrAccountName || "",
     template: store.vietQrTemplate || "compact2",
@@ -59,13 +59,13 @@ router.patch("/", authorizePermission(PERMISSIONS.PAYMENT_SETTINGS_MANAGE), asyn
     where: { id: req.auth.user.storeId },
     data: {
       vietQrBankId: input.bankId,
-      vietQrBankName: input.bankName || current.vietQrBankName || "Eximbank",
+      vietQrBankName: input.bankName || current.vietQrBankName || "BIDV",
       vietQrAccountNo: input.accountNo,
       vietQrAccountName: input.accountName.toUpperCase(),
       vietQrTemplate: input.template,
     },
   });
-  await writeAudit(prisma, { user: req.auth.user, action: "VIETQR_UPDATE", entityType: "Store", entityId: store.id, details: { bankId: input.bankId, bankName: input.bankName || current.vietQrBankName || "Eximbank", accountNoLast4: input.accountNo.slice(-4), template: input.template } });
+  await writeAudit(prisma, { user: req.auth.user, action: "VIETQR_UPDATE", entityType: "Store", entityId: store.id, details: { bankId: input.bankId, bankName: input.bankName || current.vietQrBankName || "BIDV", accountNoLast4: input.accountNo.slice(-4), template: input.template } });
   res.json({ settings: publicSettings(store) });
 }));
 

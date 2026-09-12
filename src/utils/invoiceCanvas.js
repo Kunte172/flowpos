@@ -1,3 +1,5 @@
+import { drawDefaultPaymentQr } from "./defaultPaymentQr";
+
 const PAGE_WIDTH = 1748;
 const PAGE_HEIGHT = 2480;
 const FONT = "Arial, Helvetica, sans-serif";
@@ -127,7 +129,7 @@ function drawRule(context, y, profile) {
   context.stroke();
 }
 
-function drawHeader(context, invoice, generalQr, profile) {
+function drawHeader(context, invoice, profile) {
   const store = invoice.querySelector(".invoice-a5-store");
   const title = invoice.querySelector(".invoice-a5-title");
   const storeWidth = profile.storeWidth;
@@ -141,19 +143,7 @@ function drawHeader(context, invoice, generalQr, profile) {
   setFont(context, profile.storeTextSize, 900);
   const storeLines = texts(store, "p");
   storeLines.forEach((line, index) => drawWrapped(context, line, left, profile.storeTextY + (index * profile.storeTextGap), storeWidth - 20, profile.storeTextLine, { maxLines: index === storeLines.length - 1 ? 2 : 1 }));
-  if (generalQr) {
-    context.save();
-    context.imageSmoothingEnabled = false;
-    context.drawImage(generalQr, qrX, profile.qrY, qrSize, qrSize);
-    context.restore();
-  }
-  else {
-    context.strokeStyle = "#111827";
-    context.lineWidth = 3;
-    context.strokeRect(qrX, profile.qrY, qrSize, qrSize);
-    setFont(context, profile.serviceSize, 900);
-    drawWrapped(context, "QR không tải được", qrX + 16, profile.qrY + ((qrSize - profile.serviceLine) / 2), qrSize - 32, profile.serviceLine, { align: "center" });
-  }
+  drawDefaultPaymentQr(context, qrX, profile.qrY, qrSize);
   setFont(context, profile.invoiceTitleSize, 900);
   drawWrapped(context, textOf(title, "h2"), titleX, profile.invoiceTitleY, titleWidth, profile.invoiceTitleLine, { align: "center", maxLines: 2 });
   setFont(context, profile.serviceSize, 900);
@@ -391,15 +381,12 @@ function buildA4Pdf(jpegs) {
 export async function createInvoicePdf(printPortal, orderId, paperSize = "A5") {
   const invoice = printPortal?.querySelector(".invoice-document");
   if (!invoice) throw new Error(`Không tìm thấy nội dung hóa đơn để xuất ${paperSize}.`);
-  const [generalQr, orderQr] = await Promise.all([
-    loadSafeImage(invoice.querySelector(".invoice-a5-general-qr img")?.src),
-    loadSafeImage(invoice.querySelector(".invoice-a5-order-qr img")?.src),
-  ]);
+  const orderQr = await loadSafeImage(invoice.querySelector(".invoice-a5-order-qr img")?.src);
   const profile = paperSize === "A4" ? PRINT_PROFILES.A4 : PRINT_PROFILES.A5;
   const parsed = parseInvoice(invoice);
   const pages = [makePage()];
   let page = pages[0];
-  let y = drawMeta(page.context, invoice, drawHeader(page.context, invoice, generalQr, profile), profile);
+  let y = drawMeta(page.context, invoice, drawHeader(page.context, invoice, profile), profile);
   y = drawTableHeader(page.context, y, profile);
   parsed.rows.forEach((row) => {
     const height = rowHeight(page.context, row, profile);

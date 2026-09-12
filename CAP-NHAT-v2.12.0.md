@@ -28,9 +28,10 @@ FlowPOS phát hành thẳng `v2.12.0`; không có gói trung gian `v2.11.0`. B�
 ### VietQR và hóa đơn
 
 - Cấu hình VietQR có thêm tên ngân hàng.
-- Nếu dữ liệu cũ chưa có tên ngân hàng, hóa đơn tự hiển thị `Eximbank`.
+- Nếu dữ liệu cũ chưa có tên ngân hàng, hóa đơn tự hiển thị `BIDV`.
 - Tên ngân hàng được in cùng chủ tài khoản và số tài khoản ở đầu hóa đơn A4/A5.
-- QR mặc định ở đầu hóa đơn dùng ảnh QR cố định của cửa hàng trong `public/flowpos-default-qr.png`, không còn phụ thuộc tải ảnh QR mặc định từ VietQR.
+- QR mặc định ở đầu hóa đơn được dựng trực tiếp bằng SVG/lưới vector trong mã nguồn, không phụ thuộc tệp ảnh hoặc tải từ VietQR.
+- Khi xuất PDF A4/A5, FlowPOS vẽ trực tiếp từng mô-đun QR lên canvas để giữ nét và tránh lỗi ảnh trắng/CORS trên tablet.
 - QR riêng theo hóa đơn vẫn giữ nguyên chức năng ẩn/hiện và tự điền số tiền.
 - Chỉ có một migration cộng thêm cột tùy chọn; không xóa hay đổi dữ liệu cũ.
 
