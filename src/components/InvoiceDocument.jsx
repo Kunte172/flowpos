@@ -1,6 +1,7 @@
 import { money } from "../utils/format";
-import { buildGeneralVietQrUrl } from "../utils/vietqr";
 import { vietnameseMoneyWords } from "../utils/vietnameseNumber";
+
+const DEFAULT_HEADER_QR = "/flowpos-default-qr.png";
 
 const legacyHeader = {
   address: "328 Tổ 13 Thạch Bàn, Long Biên, HN",
@@ -35,7 +36,7 @@ export default function InvoiceDocument({
   paperSize = "A5",
   printable = false,
 }) {
-  const generalQrUrl = buildGeneralVietQrUrl(paymentSettings);
+  const bankName = paymentSettings?.bankName?.trim() || "Eximbank";
   const date = invoiceDate(order.createdAt);
   const totalQuantity = order.items?.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0;
 
@@ -47,13 +48,11 @@ export default function InvoiceDocument({
         <h1>ĐẠI LÝ ĐĂNG HƯƠNG</h1>
         <p><strong>ĐC:</strong> {legacyHeader.address}</p>
         <p><strong>ĐT:</strong> {legacyHeader.phones}</p>
-        {paymentSettings?.configured && <p className="invoice-a5-bank">{paymentSettings.bankName ? `${paymentSettings.bankName} · ` : ""}{paymentSettings.accountName} · STK {paymentSettings.accountNo}</p>}
+        {paymentSettings?.configured && <p className="invoice-a5-bank">{bankName} · {paymentSettings.accountName} · STK {paymentSettings.accountNo}</p>}
       </section>
 
       <section className="invoice-a5-general-qr" aria-label="QR thanh toán chung">
-        {generalQrUrl
-          ? <img src={generalQrUrl} alt="QR thanh toán chung của cửa hàng" />
-          : <span>Chưa cấu hình<br />VietQR</span>}
+        <img src={DEFAULT_HEADER_QR} alt="QR thanh toán chung của cửa hàng" />
       </section>
 
       <section className="invoice-a5-title">

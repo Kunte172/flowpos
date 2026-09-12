@@ -1,5 +1,5 @@
-const CACHE_NAME = "flowpos-shell-v2.12.0";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/flowpos-192.png", "/icons/flowpos-512.png"];
+const CACHE_NAME = "flowpos-shell-v2.12.0-qr1";
+const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/flowpos-192.png", "/icons/flowpos-512.png", "/flowpos-default-qr.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));

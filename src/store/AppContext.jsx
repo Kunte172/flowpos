@@ -5,7 +5,7 @@ import { PERMISSIONS } from "../auth/permissions";
 
 const AppContext = createContext(null);
 const emptyTotals = { revenue: 0, orderCount: 0, lowStock: 0, customers: 0, revenueData: Array(12).fill(0) };
-const emptyPaymentSettings = { bankId: "", bankName: "", accountNo: "", accountName: "", template: "compact2", configured: false };
+const emptyPaymentSettings = { bankId: "", bankName: "Eximbank", accountNo: "", accountName: "", template: "compact2", configured: false };
 
 export function AppProvider({ children }) {
   const { user, can } = useAuth();

@@ -141,7 +141,12 @@ function drawHeader(context, invoice, generalQr, profile) {
   setFont(context, profile.storeTextSize, 900);
   const storeLines = texts(store, "p");
   storeLines.forEach((line, index) => drawWrapped(context, line, left, profile.storeTextY + (index * profile.storeTextGap), storeWidth - 20, profile.storeTextLine, { maxLines: index === storeLines.length - 1 ? 2 : 1 }));
-  if (generalQr) context.drawImage(generalQr, qrX, profile.qrY, qrSize, qrSize);
+  if (generalQr) {
+    context.save();
+    context.imageSmoothingEnabled = false;
+    context.drawImage(generalQr, qrX, profile.qrY, qrSize, qrSize);
+    context.restore();
+  }
   else {
     context.strokeStyle = "#111827";
     context.lineWidth = 3;

@@ -214,7 +214,8 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.doesNotMatch(invoice, />QR thanh toán chung</);
   assert.match(invoice, /ĐVT/);
   assert.match(invoice, /Thành tiền \(bằng chữ\)/);
-  assert.match(invoice, /buildGeneralVietQrUrl/);
+  assert.match(invoice, /flowpos-default-qr\.png/);
+  assert.match(invoice, /bankName.*Eximbank/);
   assert.match(invoicePage, /Hiện QR hóa đơn/);
   assert.match(invoicePage, /> In hóa đơn</);
   assert.match(saleSuccess, /> In hóa đơn</);
@@ -473,7 +474,8 @@ test("v2.12 có tên ngân hàng, khoảng ngày báo cáo và xóa nhật ký c
   const auditPanel = await readFile(new URL("../../src/components/AuditLogPanel.jsx", import.meta.url), "utf8");
   const productRoutes = await readFile(new URL("../src/routes/products.routes.js", import.meta.url), "utf8");
   assert.match(paymentRoutes, /bankName/);
-  assert.match(invoice, /paymentSettings\.bankName/);
+  assert.match(paymentRoutes, /vietQrBankName\?\.trim\(\) \|\| "Eximbank"/);
+  assert.match(invoice, /bankName = paymentSettings\?\.bankName\?\.trim\(\) \|\| "Eximbank"/);
   assert.match(reportRoutes, /from: z\.string\(\)\.regex/);
   assert.match(reportRoutes, /to: z\.string\(\)\.regex/);
   assert.match(reportBuilder, /type="date"/);
