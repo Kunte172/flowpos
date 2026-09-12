@@ -11,9 +11,18 @@ const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1_000;
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const customReportSchema = z.object({
   days: z.coerce.number().int().min(1).max(366).default(30),
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   status: z.string().trim().max(40).optional().default("ACTIVE"),
   payment: z.string().trim().max(60).optional().default("ALL"),
   customer: z.string().trim().max(160).optional().default(""),
+}).superRefine((value, context) => {
+  if (Boolean(value.from) !== Boolean(value.to)) context.addIssue({ code: "custom", path: [value.from ? "to" : "from"], message: "Hãy chọn đủ ngày bắt đầu và ngày kết thúc." });
+  if (value.from && value.to && value.from > value.to) context.addIssue({ code: "custom", path: ["to"], message: "Ngày kết thúc phải từ ngày bắt đầu trở đi." });
+  if (value.from && value.to) {
+    const rangeDays = Math.floor((Date.parse(`${value.to}T00:00:00Z`) - Date.parse(`${value.from}T00:00:00Z`)) / DAY_MS) + 1;
+    if (rangeDays > 366) context.addIssue({ code: "custom", path: ["to"], message: "Khoảng báo cáo tối đa là 366 ngày." });
+  }
 });
 
 function shiftedDate(value) {
@@ -105,10 +114,19 @@ router.get("/profit", authenticate, authorizePermission(PERMISSIONS.PROFIT_VIEW)
 
 router.get("/custom", authenticate, authorizePermission(PERMISSIONS.REPORTS_VIEW), asyncHandler(async (req, res) => {
   const input = customReportSchema.parse(req.query);
-  const shiftedToday = shiftedDate(new Date());
-  shiftedToday.setUTCHours(0, 0, 0, 0);
-  const start = new Date(shiftedToday.getTime() - BANGKOK_OFFSET_MS - ((input.days - 1) * DAY_MS));
-  const end = new Date(shiftedToday.getTime() - BANGKOK_OFFSET_MS + DAY_MS);
+  let start;
+  let end;
+  let days = input.days;
+  if (input.from && input.to) {
+    start = new Date(`${input.from}T00:00:00+07:00`);
+    end = new Date(new Date(`${input.to}T00:00:00+07:00`).getTime() + DAY_MS);
+    days = Math.floor((end.getTime() - start.getTime()) / DAY_MS);
+  } else {
+    const shiftedToday = shiftedDate(new Date());
+    shiftedToday.setUTCHours(0, 0, 0, 0);
+    start = new Date(shiftedToday.getTime() - BANGKOK_OFFSET_MS - ((input.days - 1) * DAY_MS));
+    end = new Date(shiftedToday.getTime() - BANGKOK_OFFSET_MS + DAY_MS);
+  }
   const statusFilter = input.status === "ALL"
     ? {}
     : input.status === "ACTIVE"
@@ -147,7 +165,7 @@ router.get("/custom", authenticate, authorizePermission(PERMISSIONS.REPORTS_VIEW
 
   res.json({
     report: {
-      filters: input,
+      filters: { ...input, days, from: dayKey(start), to: dayKey(new Date(end.getTime() - 1)) },
       range: { from: start.toISOString(), to: new Date(end.getTime() - 1).toISOString() },
       generatedAt: new Date().toISOString(),
       truncated: orders.length === 10_000,

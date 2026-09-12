@@ -1,1 +1,1 @@
-export const LATEST_MIGRATION = "20260901000000_item_discounts";
+export const LATEST_MIGRATION = "20260912000000_v212_bank_name";

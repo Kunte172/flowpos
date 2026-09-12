@@ -16,6 +16,7 @@ export const PERMISSIONS = Object.freeze({
   E_INVOICE_MANAGE: "e-invoice:manage",
   AUDIT_VIEW: "audit:view",
   AUDIT_UNDO: "audit:undo",
+  AUDIT_DELETE: "audit:delete",
   USERS_MANAGE: "users:manage",
 });
 

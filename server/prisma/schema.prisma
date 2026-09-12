@@ -39,6 +39,7 @@ model Store {
   stockReceipts StockReceipt[]
   auditLogs AuditLog[]
   vietQrBankId String?
+  vietQrBankName String?
   vietQrAccountNo String?
   vietQrAccountName String?
   vietQrTemplate String @default("compact2")

@@ -47,7 +47,7 @@ export default function InvoiceDocument({
         <h1>ĐẠI LÝ ĐĂNG HƯƠNG</h1>
         <p><strong>ĐC:</strong> {legacyHeader.address}</p>
         <p><strong>ĐT:</strong> {legacyHeader.phones}</p>
-        {paymentSettings?.configured && <p className="invoice-a5-bank">{paymentSettings.accountName} · STK {paymentSettings.accountNo}</p>}
+        {paymentSettings?.configured && <p className="invoice-a5-bank">{paymentSettings.bankName ? `${paymentSettings.bankName} · ` : ""}{paymentSettings.accountName} · STK {paymentSettings.accountNo}</p>}
       </section>
 
       <section className="invoice-a5-general-qr" aria-label="QR thanh toán chung">
@@ -74,10 +74,10 @@ export default function InvoiceDocument({
       <thead><tr><th>TT</th><th>Tên hàng</th><th>ĐVT</th><th>S.lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
       <tbody>{order.items?.map((item, index) => <tr key={`${order.id}-${item.id}-${index}`}>
         <td className="invoice-number">{index + 1}</td>
-        <td>{item.name}{normalizedPaperSize === "a4" && item.discountAmount > 0 && <small className="invoice-line-discount">CK {item.discountType === "PERCENT" ? `${item.discountValue}%` : money(item.discountAmount)}</small>}</td>
+        <td>{item.name}{normalizedPaperSize === "a4" && item.discountAmount > 0 && <small className="invoice-line-discount">CK {item.discountType === "PERCENT" ? `${item.discountValue}%` : `${money(Math.round(item.discountAmount / Math.max(1, item.quantity)))}/đv`}</small>}</td>
         <td className="invoice-center">{item.unit || "—"}</td>
         <td className="invoice-number">{quantity(item.quantity)}</td>
-        <td className="invoice-number">{money(item.price)}{normalizedPaperSize === "a5" && item.discountAmount > 0 && <small className="invoice-line-discount">CK {item.discountType === "PERCENT" ? `${item.discountValue}%` : money(item.discountAmount)}</small>}</td>
+        <td className="invoice-number">{money(item.price)}{normalizedPaperSize === "a5" && item.discountAmount > 0 && <small className="invoice-line-discount">CK {item.discountType === "PERCENT" ? `${item.discountValue}%` : `${money(Math.round(item.discountAmount / Math.max(1, item.quantity)))}/đv`}</small>}</td>
         <td className="invoice-number invoice-strong">{money(item.subtotal ?? item.price * item.quantity)}</td>
       </tr>)}</tbody>
       <tfoot>

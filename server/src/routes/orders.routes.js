@@ -9,7 +9,7 @@ import { authenticate } from "../middleware/authenticate.js";
 import { authorizePermission } from "../middleware/authorize.js";
 import { HttpError } from "../utils/http-error.js";
 import { publicOrder } from "../utils/order.js";
-import { calculateDiscount, calculateOrderTotals } from "../utils/discounts.js";
+import { calculateAdjustedOrderLine, calculateOrderTotals } from "../utils/discounts.js";
 import { writeAudit } from "../services/audit.service.js";
 
 const router = Router();
@@ -26,6 +26,8 @@ const checkoutSchema = z.object({
   items: z.array(z.object({
     productId: z.string().min(1),
     quantity: z.coerce.number().int().min(1).max(100_000),
+    unitPrice: z.coerce.number().int().min(0).max(2_000_000_000).optional(),
+    priceReference: z.enum(["SALE_PRICE", "LIST_PRICE"]).optional().default("SALE_PRICE"),
     discountType: z.enum(["NONE", "PERCENT", "AMOUNT"]).optional().default("NONE"),
     discountValue: z.coerce.number().int().min(0).max(2_000_000_000).optional().default(0),
   })).min(1).max(200),
@@ -73,16 +75,11 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
     const lines = input.items.map((item) => {
       const product = productMap.get(item.productId);
       if (product.stock < item.quantity) throw new HttpError(409, `${product.name} chỉ còn ${product.stock} ${product.unit}.`);
-      const grossSubtotal = product.price * item.quantity;
-      const lineDiscount = calculateDiscount(grossSubtotal, item.discountType, item.discountValue);
+      const pricing = calculateAdjustedOrderLine(product, item);
       return {
         product,
         quantity: item.quantity,
-        grossSubtotal,
-        discountType: item.discountType,
-        discountValue: item.discountType === "NONE" ? 0 : item.discountValue,
-        discountAmount: lineDiscount.discountAmount,
-        subtotal: lineDiscount.total,
+        ...pricing,
       };
     });
     const { subtotal, itemDiscountAmount, orderDiscountAmount: discountAmount, total } = calculateOrderTotals(lines, input.discountType, input.discountValue);
@@ -137,7 +134,7 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
             productName: line.product.name,
             unit: line.product.unit,
             purchasePrice: line.product.purchasePrice,
-            price: line.product.price,
+            price: line.price,
             quantity: line.quantity,
             grossSubtotal: line.grossSubtotal,
             discountType: line.discountType,
@@ -149,7 +146,7 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
       },
       include: { items: true },
     });
-    await writeAudit(tx, { user: req.auth.user, action: "ORDER_CREATE", entityType: "Order", entityId: createdOrder.code, details: { total, customerName, payment: input.payment } });
+    await writeAudit(tx, { user: req.auth.user, action: "ORDER_CREATE", entityType: "Order", entityId: createdOrder.code, details: { total, customerName, payment: input.payment, items: lines.length, quantity: lines.reduce((sum, line) => sum + line.quantity, 0), itemDiscountAmount, orderDiscountAmount: discountAmount } });
     return createdOrder;
     }, { isolationLevel: "Serializable" });
   } catch (error) {

@@ -5,7 +5,7 @@ import { PERMISSIONS } from "../auth/permissions";
 
 const AppContext = createContext(null);
 const emptyTotals = { revenue: 0, orderCount: 0, lowStock: 0, customers: 0, revenueData: Array(12).fill(0) };
-const emptyPaymentSettings = { bankId: "", accountNo: "", accountName: "", template: "compact2", configured: false };
+const emptyPaymentSettings = { bankId: "", bankName: "", accountNo: "", accountName: "", template: "compact2", configured: false };
 
 export function AppProvider({ children }) {
   const { user, can } = useAuth();
@@ -100,7 +100,14 @@ export function AppProvider({ children }) {
         discountValue,
         items: cart.map((item) => {
           const discount = discountByProduct.get(item.id) || { discountType: "NONE", discountValue: 0 };
-          return { productId: item.id, quantity: item.quantity, discountType: discount.discountType, discountValue: discount.discountValue };
+          return {
+            productId: item.id,
+            quantity: item.quantity,
+            unitPrice: discount.unitPrice,
+            priceReference: discount.priceReference,
+            discountType: discount.discountType,
+            discountValue: discount.discountValue,
+          };
         }),
       }),
     });

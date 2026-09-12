@@ -143,7 +143,7 @@ router.post("/", authenticate, authorizePermission(PERMISSIONS.INVENTORY_UPDATE)
       action: "STOCK_RECEIVE",
       entityType: "StockReceipt",
       entityId: receipt.id,
-      details: { total: input.items.length, created, updated },
+      details: { total: input.items.length, quantity: input.items.reduce((sum, item) => sum + item.quantity, 0), created, updated },
     });
 
     return { products, summary: { total: input.items.length, created, updated } };

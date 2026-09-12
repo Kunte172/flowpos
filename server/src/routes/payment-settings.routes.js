@@ -13,6 +13,7 @@ let bankCache = { expiresAt: 0, banks: [] };
 
 const settingsSchema = z.object({
   bankId: z.string().trim().min(2).max(20),
+  bankName: z.string().trim().min(2).max(160).optional(),
   accountNo: z.string().trim().min(1).max(19).regex(/^[a-zA-Z0-9]+$/, "Số tài khoản chỉ gồm chữ và số."),
   accountName: z.string().trim().min(2).max(100),
   template: z.enum(["compact2", "compact", "qr_only", "print"]).default("compact2"),
@@ -21,6 +22,7 @@ const settingsSchema = z.object({
 function publicSettings(store) {
   return {
     bankId: store.vietQrBankId || "",
+    bankName: store.vietQrBankName || "",
     accountNo: store.vietQrAccountNo || "",
     accountName: store.vietQrAccountName || "",
     template: store.vietQrTemplate || "compact2",
@@ -51,16 +53,19 @@ router.get("/banks", authorizePermission(PERMISSIONS.PAYMENT_SETTINGS_MANAGE), a
 
 router.patch("/", authorizePermission(PERMISSIONS.PAYMENT_SETTINGS_MANAGE), asyncHandler(async (req, res) => {
   const input = settingsSchema.parse(req.body);
+  const current = await prisma.store.findUnique({ where: { id: req.auth.user.storeId } });
+  if (!current) throw new HttpError(404, "Không tìm thấy cửa hàng.");
   const store = await prisma.store.update({
     where: { id: req.auth.user.storeId },
     data: {
       vietQrBankId: input.bankId,
+      vietQrBankName: input.bankName || current.vietQrBankName,
       vietQrAccountNo: input.accountNo,
       vietQrAccountName: input.accountName.toUpperCase(),
       vietQrTemplate: input.template,
     },
   });
-  await writeAudit(prisma, { user: req.auth.user, action: "VIETQR_UPDATE", entityType: "Store", entityId: store.id, details: { bankId: input.bankId, accountNoLast4: input.accountNo.slice(-4), template: input.template } });
+  await writeAudit(prisma, { user: req.auth.user, action: "VIETQR_UPDATE", entityType: "Store", entityId: store.id, details: { bankId: input.bankId, bankName: input.bankName || current.vietQrBankName, accountNoLast4: input.accountNo.slice(-4), template: input.template } });
   res.json({ settings: publicSettings(store) });
 }));
 

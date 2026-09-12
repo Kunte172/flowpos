@@ -25,3 +25,49 @@ export function calculateOrderTotals(lines, discountType, discountValue) {
     total: orderDiscount.total,
   };
 }
+
+export function calculateAdjustedOrderLine(product, item) {
+  const quantity = item.quantity;
+  const salePrice = product.price;
+  const priceReference = item.priceReference === "LIST_PRICE" && product.listPrice ? "LIST_PRICE" : "SALE_PRICE";
+  const referencePrice = priceReference === "LIST_PRICE" ? product.listPrice : salePrice;
+
+  if (item.unitPrice === undefined) {
+    const grossSubtotal = salePrice * quantity;
+    const lineDiscount = calculateDiscount(grossSubtotal, item.discountType, item.discountValue);
+    return {
+      price: salePrice,
+      grossSubtotal,
+      discountType: item.discountType,
+      discountValue: item.discountType === "NONE" ? 0 : item.discountValue,
+      discountAmount: lineDiscount.discountAmount,
+      subtotal: lineDiscount.total,
+    };
+  }
+
+  const finalUnitPrice = item.unitPrice;
+  if (finalUnitPrice < referencePrice) {
+    const discountAmount = (referencePrice - finalUnitPrice) * quantity;
+    const discountType = item.discountType === "PERCENT" ? "PERCENT" : "AMOUNT";
+    const discountValue = discountType === "PERCENT"
+      ? Math.min(100, Math.round(((referencePrice - finalUnitPrice) * 100) / referencePrice))
+      : discountAmount;
+    return {
+      price: referencePrice,
+      grossSubtotal: referencePrice * quantity,
+      discountType,
+      discountValue,
+      discountAmount,
+      subtotal: finalUnitPrice * quantity,
+    };
+  }
+
+  return {
+    price: finalUnitPrice,
+    grossSubtotal: finalUnitPrice * quantity,
+    discountType: "NONE",
+    discountValue: 0,
+    discountAmount: 0,
+    subtotal: finalUnitPrice * quantity,
+  };
+}

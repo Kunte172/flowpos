@@ -64,7 +64,7 @@ router.patch("/:id", authorizePermission(PERMISSIONS.CUSTOMERS_UPDATE), asyncHan
     if (duplicate) throw new HttpError(409, `Số điện thoại đã thuộc khách hàng ${duplicate.name}.`);
   }
   const customer = await prisma.customer.update({ where: { id: current.id }, data: { ...input, ...(input.phone !== undefined ? { phone: input.phone || null } : {}) } });
-  await writeAudit(prisma, { user: req.auth.user, action: "CUSTOMER_UPDATE", entityType: "Customer", entityId: customer.id, details: { name: customer.name, phone: customer.phone, group: customer.group } });
+  await writeAudit(prisma, { user: req.auth.user, action: "CUSTOMER_UPDATE", entityType: "Customer", entityId: customer.id, details: { name: customer.name, phone: customer.phone, group: customer.group, before: { name: current.name, phone: current.phone, group: current.group }, after: { name: customer.name, phone: customer.phone, group: customer.group } } });
   res.json({ customer: { ...customer, spent: customer.totalSpent, orders: customer.orderCount } });
 }));
 

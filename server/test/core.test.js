@@ -7,7 +7,7 @@ process.env.DIRECT_URL ||= process.env.DATABASE_URL;
 process.env.JWT_ACCESS_SECRET ||= "test-secret-with-at-least-thirty-two-characters";
 
 const { calculateProductPricing } = await import("../src/utils/pricing.js");
-const { calculateDiscount, calculateOrderTotals } = await import("../src/utils/discounts.js");
+const { calculateAdjustedOrderLine, calculateDiscount, calculateOrderTotals } = await import("../src/utils/discounts.js");
 const { PERMISSIONS, roleHasPermission } = await import("../src/config/rbac.js");
 const { publicOrder } = await import("../src/utils/order.js");
 const { LATEST_MIGRATION } = await import("../src/config/database.js");
@@ -81,6 +81,22 @@ test("tìm sản phẩm tiếng Việt không dấu theo nhiều từ không li�
   assert.equal(matchesSearchTokens("Ống 90 C1", "ong c1"), true);
   assert.equal(matchesSearchTokens("Ống nhựa 90 C1", "c1 ong"), true);
   assert.equal(matchesSearchTokens("Ống 90 C2", "ong c1"), false);
+  assert.equal(matchesSearchTokens("Bánh xe đen", "bxd"), true);
+  assert.equal(matchesSearchTokens("SP000125 Ống 21 C1", "125 ong"), true);
+});
+
+test("điều chỉnh giá từng dòng tự nhận diện tăng giảm và chỉ ghi chiết khấu khi giảm", () => {
+  const product = { price: 20_000, listPrice: 25_000 };
+  assert.deepEqual(calculateAdjustedOrderLine(product, {
+    quantity: 2, unitPrice: 18_000, priceReference: "SALE_PRICE", discountType: "AMOUNT", discountValue: 4_000,
+  }), {
+    price: 20_000, grossSubtotal: 40_000, discountType: "AMOUNT", discountValue: 4_000, discountAmount: 4_000, subtotal: 36_000,
+  });
+  assert.deepEqual(calculateAdjustedOrderLine(product, {
+    quantity: 2, unitPrice: 22_000, priceReference: "SALE_PRICE", discountType: "NONE", discountValue: 0,
+  }), {
+    price: 22_000, grossSubtotal: 44_000, discountType: "NONE", discountValue: 0, discountAmount: 0, subtotal: 44_000,
+  });
 });
 
 test("gợi ý kho loại trùng và tìm đúng điện thoại nhà phân phối", () => {
@@ -114,6 +130,8 @@ test("phân quyền VietQR, xóa hóa đơn, audit, hoàn tác và bản nháp H
   assert.equal(roleHasPermission("MANAGER", PERMISSIONS.PAYMENT_SETTINGS_MANAGE), false);
   assert.equal(roleHasPermission("ACCOUNTANT", PERMISSIONS.E_INVOICE_MANAGE), true);
   assert.equal(roleHasPermission("MANAGER", PERMISSIONS.E_INVOICE_MANAGE), false);
+  assert.equal(roleHasPermission("OWNER", PERMISSIONS.AUDIT_DELETE), true);
+  assert.equal(roleHasPermission("ADMIN", PERMISSIONS.AUDIT_DELETE), false);
 });
 
 test("API hóa đơn không làm lộ requestKey nội bộ", () => {
@@ -135,7 +153,7 @@ test("API hóa đơn không làm lộ requestKey nội bộ", () => {
 });
 
 test("migration nâng cấp tính năng là mới nhất và tương thích dữ liệu cũ", async () => {
-  assert.equal(LATEST_MIGRATION, "20260901000000_item_discounts");
+  assert.equal(LATEST_MIGRATION, "20260912000000_v212_bank_name");
   const schema = await readFile(new URL("../prisma/schema.prisma", import.meta.url), "utf8");
   const hardeningMigration = await readFile(new URL("../prisma/migrations/20260815040000_cloud_hardening/migration.sql", import.meta.url), "utf8");
   const operationsMigration = await readFile(new URL("../prisma/migrations/20260815050000_operations_upgrade/migration.sql", import.meta.url), "utf8");
@@ -144,6 +162,7 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   const v2Migration = await readFile(new URL("../prisma/migrations/20260826000000_v2_soft_delete_orders/migration.sql", import.meta.url), "utf8");
   const a5Migration = await readFile(new URL("../prisma/migrations/20260831000000_a5_invoice_unit/migration.sql", import.meta.url), "utf8");
   const itemDiscountMigration = await readFile(new URL("../prisma/migrations/20260901000000_item_discounts/migration.sql", import.meta.url), "utf8");
+  const v212Migration = await readFile(new URL("../prisma/migrations/20260912000000_v212_bank_name/migration.sql", import.meta.url), "utf8");
   assert.doesNotMatch(schema, /model Branch|branchId/);
   assert.match(schema, /model StockReceipt/);
   assert.match(schema, /model AuditLog/);
@@ -162,6 +181,8 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   assert.match(schema, /grossSubtotal\s+Int/);
   assert.match(itemDiscountMigration, /ADD COLUMN "discountType" "DiscountType"/);
   assert.match(itemDiscountMigration, /SET "grossSubtotal" = "subtotal"/);
+  assert.match(schema, /vietQrBankName\s+String\?/);
+  assert.match(v212Migration, /ADD COLUMN "vietQrBankName" TEXT/);
 });
 
 test("POS có bước kiểm tra chiết khấu trước khi xác nhận thanh toán", async () => {
@@ -170,7 +191,7 @@ test("POS có bước kiểm tra chiết khấu trước khi xác nhận thanh t
   const orderRoutes = await readFile(new URL("../src/routes/orders.routes.js", import.meta.url), "utf8");
   assert.match(posPage, /showDiscountReview/);
   assert.match(posPage, /openDiscountReview/);
-  assert.match(posPage, /Chỉnh lại chiết khấu/);
+  assert.match(posPage, /Chỉnh lại giá & chiết khấu/);
   assert.match(reviewModal, /Kiểm tra & chiết khấu/);
   assert.match(reviewModal, /Chiết khấu toàn hóa đơn/);
   assert.match(reviewModal, /Tiếp tục thanh toán/);
@@ -419,7 +440,7 @@ test("kho dùng card trên điện thoại và ẩn nhà phân phối khỏi lu�
   assert.doesNotMatch(productDetails, /> Nhà phân phối/);
 });
 
-test("v2.10 triển khai nhóm yêu cầu dễ và giữ nhóm phức tạp cho bản sau", async () => {
+test("v2.12 gộp chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
   const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
   const reports = await readFile(new URL("../../src/pages/ReportsPage.jsx", import.meta.url), "utf8");
   const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
@@ -437,10 +458,31 @@ test("v2.10 triển khai nhóm yêu cầu dễ và giữ nhóm phức tạp cho 
   assert.doesNotMatch(excelTools, /Nhà phân phối|Điện thoại NPP/);
   assert.doesNotMatch(dashboard, /So với tuần trước|Mục tiêu tháng này|Cần nhập thêm hàng|Tổng số nhân viên/);
   assert.doesNotMatch(dashboard, /Hết hàng được ưu tiên/);
-  assert.match(sidebar, /v2\.10\.0/);
+  assert.match(sidebar, /v2\.12\.0/);
   assert.doesNotMatch(sidebar, /TABLET POS/);
   assert.doesNotMatch(printDialog, /FlowPOS sẽ căn đúng bố cục|Bố cục nhỏ gọn/);
   assert.match(printDialog, /printMessage/);
+});
+
+test("v2.12 có tên ngân hàng, khoảng ngày báo cáo và xóa nhật ký có chọn", async () => {
+  const paymentRoutes = await readFile(new URL("../src/routes/payment-settings.routes.js", import.meta.url), "utf8");
+  const reportRoutes = await readFile(new URL("../src/routes/reports.routes.js", import.meta.url), "utf8");
+  const reportBuilder = await readFile(new URL("../../src/components/CustomReportBuilder.jsx", import.meta.url), "utf8");
+  const invoice = await readFile(new URL("../../src/components/InvoiceDocument.jsx", import.meta.url), "utf8");
+  const auditRoutes = await readFile(new URL("../src/routes/audit-logs.routes.js", import.meta.url), "utf8");
+  const auditPanel = await readFile(new URL("../../src/components/AuditLogPanel.jsx", import.meta.url), "utf8");
+  const productRoutes = await readFile(new URL("../src/routes/products.routes.js", import.meta.url), "utf8");
+  assert.match(paymentRoutes, /bankName/);
+  assert.match(invoice, /paymentSettings\.bankName/);
+  assert.match(reportRoutes, /from: z\.string\(\)\.regex/);
+  assert.match(reportRoutes, /to: z\.string\(\)\.regex/);
+  assert.match(reportBuilder, /type="date"/);
+  assert.match(auditRoutes, /router\.post\("\/bulk-delete"/);
+  assert.match(auditRoutes, /PRODUCT_UPDATE_UNDO/);
+  assert.match(auditRoutes, /CUSTOMER_UPDATE_UNDO/);
+  assert.match(auditPanel, /Chọn để xóa/);
+  assert.match(auditPanel, /Có thể hoàn tác/);
+  assert.match(productRoutes, /failed: 0/);
 });
 
 test("đăng ký OWNER đầu tiên được khóa trong transaction PostgreSQL", async () => {

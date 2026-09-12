@@ -85,7 +85,10 @@ export default function PosPage({ sidebarOpen = false, closeSidebar }) {
   const deferredCustomerQuery = useDeferredValue(customerQuery);
   const checkoutTotals = calculateCheckoutTotals(cart, itemDiscounts, discountType, discountValue);
   const { grossSubtotal: subtotal, itemDiscountAmount, orderDiscountAmount: discountAmount, total: grandTotal } = checkoutTotals;
-  const numericDiscount = Math.max(0, Math.floor(Number(discountValue) || 0));
+  const orderDiscountType = discountType === "FINAL_TOTAL" ? "AMOUNT" : discountType;
+  const numericDiscount = discountType === "FINAL_TOTAL"
+    ? discountAmount
+    : Math.max(0, Math.floor(Number(discountValue) || 0));
   const checkoutQrUrl = buildVietQrUrl(paymentSettings, grandTotal, "THANH TOAN FLOWPOS");
   const refreshedQrUrl = checkoutQrUrl ? `${checkoutQrUrl}&refresh=${qrRevision}` : "";
   const hasQuantityErrors = Object.values(quantityErrors).some(Boolean);
@@ -130,9 +133,15 @@ export default function PosPage({ sidebarOpen = false, closeSidebar }) {
         customerId,
         customerPhone: data.get("customerPhone"),
         payment: data.get("payment"),
-        discountType,
+        discountType: orderDiscountType,
         discountValue: numericDiscount,
-        itemDiscounts: checkoutTotals.lines.map((line) => ({ productId: line.id, discountType: line.discountType, discountValue: line.discountValue })),
+        itemDiscounts: checkoutTotals.lines.map((line) => ({
+          productId: line.id,
+          unitPrice: line.finalUnitPrice,
+          priceReference: line.priceReference,
+          discountType: line.discountType,
+          discountValue: line.discountValue,
+        })),
       });
       setShowCheckout(false);
       setCustomerQuery("");
@@ -194,7 +203,7 @@ export default function PosPage({ sidebarOpen = false, closeSidebar }) {
 
   const openDiscountReview = () => {
     if (hasQuantityErrors) return;
-    setItemDiscounts((current) => Object.fromEntries(cart.map((item) => [item.id, current[item.id] || { discountType: "NONE", discountValue: 0 }])));
+    setItemDiscounts((current) => Object.fromEntries(cart.map((item) => [item.id, current[item.id] || { mode: "NONE", direction: "DECREASE", reference: "SALE_PRICE", value: 0 }])));
     setShowMobileCart(false);
     setShowCheckout(false);
     setShowDiscountReview(true);
@@ -238,7 +247,7 @@ export default function PosPage({ sidebarOpen = false, closeSidebar }) {
           {customerSuggestionsOpen && customerSuggestions.length > 0 && <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">{customerSuggestions.map((customer) => <button key={customer.id} type="button" onMouseDown={(event) => { event.preventDefault(); selectCustomer(customer); }} className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2.5 text-left last:border-0 hover:bg-blue-50"><span><span className="block text-sm font-bold text-slate-800">{customer.name}</span><span className="block text-xs font-normal text-slate-400">{customer.phone || "Chưa có số điện thoại"}</span></span><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500">{customer.group}</span></button>)}</div>}
         </label>
         <label className="mt-4 block text-sm font-bold">Số điện thoại khách hàng<input name="customerPhone" value={customerPhone} onChange={(event) => { setCustomerPhone(event.target.value); setCustomerId(null); }} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 font-normal" placeholder="Tự điền khi chọn khách đã có" /></label>
-        <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm"><div className="flex justify-between text-slate-600"><span>Tiền hàng</span><strong>{money(subtotal)}</strong></div><div className="mt-2 flex justify-between text-emerald-700"><span>Tổng chiết khấu</span><strong>-{money(itemDiscountAmount + discountAmount)}</strong></div><div className="mt-3 flex justify-between border-t border-emerald-100 pt-3"><strong>Khách cần trả</strong><strong className="text-lg text-blue-700">{money(grandTotal)}</strong></div><button type="button" onClick={() => { setShowCheckout(false); setShowDiscountReview(true); }} className="mt-3 w-full rounded-xl border border-emerald-200 bg-white py-2.5 text-xs font-extrabold text-emerald-800">Chỉnh lại chiết khấu</button></div>
+        <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm"><div className="flex justify-between text-slate-600"><span>Tiền hàng</span><strong>{money(subtotal)}</strong></div><div className="mt-2 flex justify-between text-emerald-700"><span>Tổng chiết khấu</span><strong>-{money(itemDiscountAmount + discountAmount)}</strong></div><div className="mt-3 flex justify-between border-t border-emerald-100 pt-3"><strong>Khách cần trả</strong><strong className="text-lg text-blue-700">{money(grandTotal)}</strong></div><button type="button" onClick={() => { setShowCheckout(false); setShowDiscountReview(true); }} className="mt-3 w-full rounded-xl border border-emerald-200 bg-white py-2.5 text-xs font-extrabold text-emerald-800">Chỉnh lại giá & chiết khấu</button></div>
         <label className="mt-4 block text-sm font-bold">Phương thức<select name="payment" value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 font-normal"><option>QR ngân hàng</option><option>Tiền mặt</option></select></label>
         {paymentError && <p className="mt-4 rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{paymentError}</p>}
         {paymentMethod === "QR ngân hàng" && (refreshedQrUrl ? <div className="mt-5 rounded-2xl bg-blue-50 p-4 text-center text-blue-700"><img key={qrRevision} src={refreshedQrUrl} alt="Mã VietQR thanh toán" className="mx-auto max-h-80 w-full rounded-xl object-contain" /><p className="mt-2 text-xs font-bold">VietQR đã điền sẵn {money(grandTotal)}</p><button type="button" onClick={() => setQrRevision((value) => value + 1)} className="mx-auto mt-3 inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-extrabold text-blue-700 shadow-sm"><RefreshCw size={15} /> Làm mới QR</button></div> : <div className="mt-5 rounded-2xl bg-amber-50 p-4 text-center text-sm font-semibold text-amber-800">Chưa cấu hình VietQR. OWNER/ADMIN cấu hình tại “Đơn hàng & hóa đơn”.</div>)}

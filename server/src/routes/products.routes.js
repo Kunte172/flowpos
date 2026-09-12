@@ -36,6 +36,17 @@ const productImportSchema = z.object({
 });
 const IMPORT_CHUNK_SIZE = 200;
 
+function productAuditSnapshot(product) {
+  return {
+    sku: product.sku, name: product.name, category: product.category,
+    supplierName: product.supplierName, supplierPhone: product.supplierPhone,
+    listPrice: product.listPrice, purchaseDiscountPercent: product.purchaseDiscountPercent,
+    purchasePrice: product.purchasePrice, saleDiscountPercent: product.saleDiscountPercent,
+    price: product.price, unit: product.unit, minStock: product.minStock,
+    isForSale: product.isForSale,
+  };
+}
+
 router.use(authenticate);
 
 router.get("/", authorizeAnyPermission(PERMISSIONS.POS_USE, PERMISSIONS.INVENTORY_VIEW, PERMISSIONS.REPORTS_VIEW), asyncHandler(async (req, res) => {
@@ -89,29 +100,29 @@ router.post("/import", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHa
     result.chunkExistingSkus.forEach((sku) => existingSkus.add(sku));
   }
 
-  await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_IMPORT", entityType: "Product", details: { total: input.products.length } });
-
-  res.json({
-    summary: {
-      total: preparedProducts.length,
-      created: preparedProducts.filter((product) => !existingSkus.has(product.sku)).length,
-      updated: preparedProducts.filter((product) => existingSkus.has(product.sku)).length,
-    },
-  });
+  const summary = {
+    total: preparedProducts.length,
+    created: preparedProducts.filter((product) => !existingSkus.has(product.sku)).length,
+    updated: preparedProducts.filter((product) => existingSkus.has(product.sku)).length,
+    failed: 0,
+  };
+  await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_IMPORT", entityType: "Product", details: summary });
+  res.json({ summary });
 }));
 
 router.patch("/:id", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
   const input = productUpdateSchema.parse(req.body);
   const storeId = req.auth.user.storeId;
-  const product = await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const current = await tx.product.findFirst({ where: { id: req.params.id, storeId } });
     if (!current) throw new HttpError(404, "Không tìm thấy vật tư.");
     const [prepared] = input.sku === "" ? await fillMissingProductSkus(tx, storeId, [{ ...input }]) : [input];
     const pricing = calculateProductPricing({ ...current, ...prepared });
-    return tx.product.update({ where: { id: current.id }, data: { ...prepared, ...pricing } });
+    const product = await tx.product.update({ where: { id: current.id }, data: { ...prepared, ...pricing } });
+    return { product, before: productAuditSnapshot(current) };
   }, { isolationLevel: "Serializable" });
-  await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_UPDATE", entityType: "Product", entityId: product.id, details: { sku: product.sku, name: product.name, isForSale: product.isForSale } });
-  res.json({ product });
+  await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_UPDATE", entityType: "Product", entityId: result.product.id, details: { sku: result.product.sku, name: result.product.name, isForSale: result.product.isForSale, before: result.before, after: productAuditSnapshot(result.product) } });
+  res.json({ product: result.product });
 }));
 
 router.post("/:id/restore", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
