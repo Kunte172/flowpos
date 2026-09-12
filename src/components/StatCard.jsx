@@ -6,7 +6,7 @@ export default function StatCard({ title, value, caption, icon: Icon, tone = "bg
       <div className={`grid size-11 place-items-center rounded-xl ${tone}`}><Icon size={21} /></div>
       <p className="mt-5 text-sm font-medium text-slate-500">{title}</p>
       <p className="mt-1 text-2xl font-extrabold tracking-tight text-slate-950">{value}</p>
-      <p className="mt-2 text-xs text-slate-400">{caption}</p>
+      {caption && <p className="mt-2 text-xs text-slate-400">{caption}</p>}
     </motion.article>
   );
 }

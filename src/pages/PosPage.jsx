@@ -76,7 +76,7 @@ export default function PosPage({ sidebarOpen = false, closeSidebar }) {
   const [itemDiscounts, setItemDiscounts] = useState({});
   const [discountType, setDiscountType] = useState("NONE");
   const [discountValue, setDiscountValue] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState("QR ngân hàng");
+  const [paymentMethod, setPaymentMethod] = useState("Tiền mặt");
   const [qrRevision, setQrRevision] = useState(0);
   const [cartScrollRevision, setCartScrollRevision] = useState(0);
   const checkoutRequestKey = useRef(createRequestKey());
@@ -142,7 +142,7 @@ export default function PosPage({ sidebarOpen = false, closeSidebar }) {
       setDiscountValue(0);
       setDiscountType("NONE");
       setItemDiscounts({});
-      setPaymentMethod("QR ngân hàng");
+      setPaymentMethod("Tiền mặt");
       setQuantityDrafts({});
       setQuantityErrors({});
       checkoutRequestKey.current = createRequestKey();

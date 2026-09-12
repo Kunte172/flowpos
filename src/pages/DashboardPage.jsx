@@ -25,16 +25,16 @@ export default function DashboardPage({ navigate }) {
       <p className="truncate text-base font-extrabold text-blue-700">Xin chào, {user.fullName}</p>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard title="Tổng doanh thu" value={money(totals.revenue)} caption="Từ các đơn chưa bị hủy" icon={CircleDollarSign} />
-        <StatCard title="Tổng đơn hàng" value={totals.orderCount} caption="Tất cả kênh bán" icon={ShoppingBag} tone="bg-emerald-50 text-emerald-700" />
-        <StatCard title="Khách hàng" value={totals.customers} caption="Đã lưu trong hệ thống" icon={Users} tone="bg-violet-50 text-violet-700" />
-        <StatCard title="Sắp hết hàng" value={totals.lowStock} caption="Cần lên kế hoạch nhập" icon={AlertTriangle} tone="bg-rose-50 text-rose-700" />
+        <StatCard title="Tổng doanh thu" value={money(totals.revenue)} icon={CircleDollarSign} />
+        <StatCard title="Tổng đơn hàng" value={totals.orderCount} icon={ShoppingBag} tone="bg-emerald-50 text-emerald-700" />
+        <StatCard title="Khách hàng" value={totals.customers} icon={Users} tone="bg-violet-50 text-violet-700" />
+        <StatCard title="Sắp hết hàng" value={totals.lowStock} icon={AlertTriangle} tone="bg-rose-50 text-rose-700" />
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <RevenueChart data={totals.revenueData} />
         <div className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between gap-3"><div className="min-w-0"><h2 className="font-extrabold">Cảnh báo tồn kho</h2><p className="mt-1 text-sm text-slate-500">Hết hàng được ưu tiên · tối đa 5 mục/trang</p></div><PackageCheck className="shrink-0 text-rose-500" /></div>
+          <div className="flex items-center justify-between gap-3"><h2 className="font-extrabold">Cảnh báo tồn kho</h2><PackageCheck className="shrink-0 text-rose-500" /></div>
           <div className="mt-5 space-y-3">
             {pagedLowProducts.map((product) => (
               <button key={product.id} onClick={() => navigate("inventory")} className="flex w-full min-w-0 items-center justify-between gap-3 rounded-xl bg-rose-50 p-3 text-left transition hover:bg-rose-100">

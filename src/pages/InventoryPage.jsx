@@ -22,6 +22,8 @@ export default function InventoryPage() {
   const canUseExcel = ["OWNER", "ADMIN"].includes(user?.role);
   const [query, setQuery] = useState("");
   const [onlyLow, setOnlyLow] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [sortOrder, setSortOrder] = useState("SKU_ASC");
   const [editingProduct, setEditingProduct] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [showReceipt, setShowReceipt] = useState(false);
@@ -35,11 +37,17 @@ export default function InventoryPage() {
 
   const filtered = useMemo(() => products.filter((product) =>
     (!onlyLow || product.stock <= product.minStock)
-    && matchesSearchTokens(`${product.name} ${product.sku} ${product.category || ""} ${product.unit || ""}`, deferredQuery)), [onlyLow, products, deferredQuery]);
+    && (categoryFilter === "ALL" || product.category === categoryFilter)
+    && matchesSearchTokens(`${product.name} ${product.sku} ${product.category || ""} ${product.unit || ""}`, deferredQuery))
+    .sort((a, b) => {
+      if (sortOrder === "SKU_DESC") return b.sku.localeCompare(a.sku, "vi", { numeric: true, sensitivity: "base" });
+      if (sortOrder === "NAME_ASC") return a.name.localeCompare(b.name, "vi", { numeric: true, sensitivity: "base" });
+      return a.sku.localeCompare(b.sku, "vi", { numeric: true, sensitivity: "base" });
+    }), [categoryFilter, onlyLow, products, deferredQuery, sortOrder]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pagedProducts = filtered.slice((page - 1) * pageSize, page * pageSize);
 
-  useEffect(() => { setPage(1); }, [query, onlyLow, pageSize]);
+  useEffect(() => { setPage(1); }, [query, onlyLow, categoryFilter, sortOrder, pageSize]);
   useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
 
   const saveProduct = async (input) => {
@@ -92,7 +100,12 @@ export default function InventoryPage() {
       {canUseExcel && <ProductExcelTools products={products} canManage onImport={importProducts} />}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center gap-2 border-b border-slate-100 p-3"><SearchField value={query} onChange={setQuery} ariaLabel="Tìm vật tư" className="flex-1" /><select aria-label="Số sản phẩm mỗi trang" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-slate-600"><option value="20">20/trang</option><option value="50">50/trang</option><option value="100">100/trang</option></select></div>
+        <div className="grid gap-2 border-b border-slate-100 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+          <SearchField value={query} onChange={setQuery} ariaLabel="Tìm vật tư" />
+          <select aria-label="Lọc theo nhóm hàng" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className="h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-slate-600"><option value="ALL">Tất cả nhóm</option>{suggestions.categories.map((category) => <option key={category} value={category}>{category}</option>)}</select>
+          <select aria-label="Sắp xếp sản phẩm" value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} className="h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-slate-600"><option value="SKU_ASC">Mã A–Z</option><option value="SKU_DESC">Mã Z–A</option><option value="NAME_ASC">Tên A–Z</option></select>
+          <select aria-label="Số sản phẩm mỗi trang" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-slate-600"><option value="20">20/trang</option><option value="50">50/trang</option><option value="100">100/trang</option></select>
+        </div>
         <div className="space-y-3 p-3 md:hidden">
           {pagedProducts.map((product) => {
             const low = product.stock <= product.minStock;

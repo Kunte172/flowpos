@@ -1,12 +1,12 @@
-import { Check, FileText, Printer, X } from "lucide-react";
+import { Check, Printer, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import InvoiceDocument from "./InvoiceDocument";
 import { shareInvoice } from "../utils/invoiceCanvas";
 
 const formats = [
-  { id: "A4", title: "Hóa đơn A4", description: "Chữ và bảng lớn, phù hợp lưu hồ sơ hoặc hóa đơn nhiều mặt hàng." },
-  { id: "A5", title: "Hóa đơn A5", description: "Bố cục nhỏ gọn theo mẫu hóa đơn cửa hàng hiện tại." },
+  { id: "A4", title: "Hóa đơn A4" },
+  { id: "A5", title: "Hóa đơn A5" },
 ];
 
 function waitForElementLoad(element) {
@@ -143,25 +143,17 @@ export default function InvoicePrintDialog({
   return <>
     <div className="fixed inset-0 z-90 grid place-items-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-label="Chọn mẫu in hóa đơn">
       <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl sm:p-6">
-        <header className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><FileText size={21} /></span>
-          <div><h2 className="text-lg font-extrabold text-slate-950">Chọn mẫu in hóa đơn</h2><p className="mt-1 text-sm text-slate-500">FlowPOS sẽ căn đúng bố cục theo khổ giấy đã chọn.</p></div>
+        <header className="flex items-center gap-3">
+          <h2 className="text-lg font-extrabold text-slate-950">Chọn mẫu in hóa đơn</h2>
           <button type="button" aria-label="Đóng" onClick={onClose} className="ml-auto rounded-xl p-2 text-slate-400 hover:bg-slate-100"><X size={20} /></button>
         </header>
 
         <div className="mt-5 grid grid-cols-2 gap-3" role="tablist" aria-label="Khổ giấy hóa đơn">
-          {formats.map((format) => <button key={format.id} type="button" role="tab" aria-selected={paperSize === format.id} onClick={() => setPaperSize(format.id)} className={`relative rounded-2xl border p-4 text-left transition ${paperSize === format.id ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 hover:bg-slate-50"}`}>
+          {formats.map((format) => <button key={format.id} type="button" role="tab" aria-selected={paperSize === format.id} onClick={() => setPaperSize(format.id)} className={`relative min-h-20 rounded-2xl border p-4 text-left transition ${paperSize === format.id ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 hover:bg-slate-50"}`}>
             {paperSize === format.id && <span className="absolute right-3 top-3 grid size-5 place-items-center rounded-full bg-blue-600 text-white"><Check size={13} strokeWidth={3} /></span>}
             <strong className="block pr-6 text-base text-slate-900">{format.title}</strong>
-            <span className="mt-2 block text-xs leading-5 text-slate-500">{format.description}</span>
           </button>)}
         </div>
-
-        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">{/Android/i.test(window.navigator.userAgent)
-          ? (paperSize === "A4"
-            ? "FlowPOS sẽ gửi PDF A4 nguyên định dạng sang bảng Chia sẻ. Chọn Canon PRINT → Output Size A4 → nạp giấy A4."
-            : "FlowPOS sẽ tạo PDF khổ A4 nhưng căn nội dung vào vùng A5 ở nửa trên. Trong Canon PRINT chọn Output Size A4, bật Minimize Margins and Print và nạp giấy A5 căn giữa khay.")
-          : `Trong hộp thoại máy in, chọn khổ ${paperSize}, tỷ lệ 100% và lề mặc định.`}</p>
         {printMessage && <p role="status" className="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-bold leading-5 text-blue-800">{printMessage}</p>}
 
         <div className="mt-5 flex justify-end gap-3 border-t border-slate-100 pt-4">

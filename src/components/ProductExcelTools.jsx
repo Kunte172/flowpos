@@ -8,8 +8,6 @@ const COLUMNS = [
   { key: "name", label: "Tên sản phẩm*", required: true },
   { key: "category", label: "Nhóm sản phẩm*", required: true },
   { key: "unit", label: "Đơn vị*", required: true },
-  { key: "supplierName", label: "Nhà phân phối", required: false },
-  { key: "supplierPhone", label: "Điện thoại NPP", required: false },
   { key: "listPrice", label: "Giá niêm yết", required: false },
   { key: "purchaseDiscountPercent", label: "CK giá nhập (%)", required: false },
   { key: "purchasePrice", label: "Giá nhập*", required: true },
@@ -24,8 +22,6 @@ const HEADER_ALIASES = {
   name: ["ten san pham", "ten san pham*", "ten vat tu"],
   category: ["nhom san pham", "nhom san pham*", "nhom", "danh muc"],
   unit: ["don vi", "don vi*", "don vi tinh"],
-  supplierName: ["nha phan phoi", "nha phan phoi*", "nha cung cap", "npp"],
-  supplierPhone: ["dien thoai npp", "so dien thoai npp", "dien thoai nha phan phoi"],
   listPrice: ["gia niem yet", "gia niem yet*", "gia goc"],
   purchaseDiscountPercent: ["ck gia nhap (%)", "ck gia nhap", "chiet khau gia nhap"],
   purchasePrice: ["gia nhap", "gia nhap*", "gia von"],
@@ -98,14 +94,10 @@ function parseWorkbook(arrayBuffer, XLSX) {
       const name = String(row[indexes.name] ?? "").trim();
       const category = String(row[indexes.category] ?? "").trim();
       const unit = String(row[indexes.unit] ?? "").trim();
-      const supplierName = indexes.supplierName >= 0 ? String(row[indexes.supplierName] ?? "").trim() : "";
-      const supplierPhone = indexes.supplierPhone >= 0 ? String(row[indexes.supplierPhone] ?? "").trim() : "";
       if (sku && (sku.length < 2 || sku.length > 40)) throw new Error(`Dòng ${rowNumber}: mã sản phẩm phải có 2–40 ký tự hoặc để trống.`);
       if (name.length < 2 || name.length > 160) throw new Error(`Dòng ${rowNumber}: tên sản phẩm phải có 2–160 ký tự.`);
       if (category.length < 2 || category.length > 80) throw new Error(`Dòng ${rowNumber}: nhóm sản phẩm phải có 2–80 ký tự.`);
       if (!unit || unit.length > 30) throw new Error(`Dòng ${rowNumber}: đơn vị không hợp lệ.`);
-      if (supplierName.length > 160) throw new Error(`Dòng ${rowNumber}: nhà phân phối tối đa 160 ký tự.`);
-      if (supplierPhone.length > 30) throw new Error(`Dòng ${rowNumber}: điện thoại nhà phân phối quá dài.`);
       if (sku && seen.has(sku)) throw new Error(`Dòng ${rowNumber}: mã ${sku} bị lặp trong file.`);
       if (sku) seen.add(sku);
       products.push({
@@ -113,8 +105,6 @@ function parseWorkbook(arrayBuffer, XLSX) {
         name,
         category,
         unit,
-        supplierName,
-        supplierPhone,
         listPrice: indexes.listPrice >= 0 ? parseOptionalWholeNumber(row[indexes.listPrice], "giá niêm yết", rowNumber) : null,
         purchaseDiscountPercent: indexes.purchaseDiscountPercent >= 0 ? parsePercent(row[indexes.purchaseDiscountPercent], "chiết khấu giá nhập", rowNumber) : 0,
         purchasePrice: parseWholeNumber(row[indexes.purchasePrice], "giá nhập", rowNumber),
@@ -139,8 +129,6 @@ async function exportProducts(products) {
     product.name,
     product.category,
     product.unit,
-    product.supplierName === "Chưa cập nhật" ? "" : product.supplierName || "",
-    product.supplierPhone || "",
     product.listPrice || "",
     product.purchaseDiscountPercent || 0,
     product.purchasePrice || 0,
@@ -150,7 +138,7 @@ async function exportProducts(products) {
     product.minStock,
   ])];
   const sheet = XLSX.utils.aoa_to_sheet(data);
-  sheet["!cols"] = [{ wch: 18 }, { wch: 34 }, { wch: 22 }, { wch: 12 }, { wch: 30 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 14 }, { wch: 16 }];
+  sheet["!cols"] = [{ wch: 18 }, { wch: 34 }, { wch: 22 }, { wch: 12 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 14 }, { wch: 16 }];
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, "Sản phẩm");
   XLSX.writeFile(workbook, `flowpos-san-pham-${new Date().toISOString().slice(0, 10)}.xlsx`);

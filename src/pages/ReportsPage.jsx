@@ -26,7 +26,6 @@ export default function ReportsPage() {
     </div>
     <RevenueChart data={totals.revenueData} />
     {can(PERMISSIONS.PROFIT_VIEW) && <ProfitReport />}
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="font-extrabold">Sản phẩm có lượng tồn thấp</h2><div className="mt-4 space-y-3">{[...products].sort((a, b) => a.stock - b.stock).slice(0, 5).map((product) => <div key={product.id} className="flex items-center justify-between rounded-xl bg-slate-50 p-3"><div><p className="text-sm font-bold">{product.name}</p><p className="text-xs text-slate-400">{product.sku}</p></div><span className="text-sm font-extrabold text-rose-700">{product.stock} {product.unit}</span></div>)}</div></section>
     </>}
   </div>;
 }
