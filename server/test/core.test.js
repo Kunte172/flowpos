@@ -419,6 +419,30 @@ test("kho dùng card trên điện thoại và ẩn nhà phân phối khỏi lu�
   assert.doesNotMatch(productDetails, /> Nhà phân phối/);
 });
 
+test("v2.10 triển khai nhóm yêu cầu dễ và giữ nhóm phức tạp cho bản sau", async () => {
+  const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
+  const reports = await readFile(new URL("../../src/pages/ReportsPage.jsx", import.meta.url), "utf8");
+  const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
+  const excelTools = await readFile(new URL("../../src/components/ProductExcelTools.jsx", import.meta.url), "utf8");
+  const dashboard = await readFile(new URL("../../src/pages/DashboardPage.jsx", import.meta.url), "utf8");
+  const sidebar = await readFile(new URL("../../src/components/Sidebar.jsx", import.meta.url), "utf8");
+  const printDialog = await readFile(new URL("../../src/components/InvoicePrintDialog.jsx", import.meta.url), "utf8");
+
+  assert.equal((posPage.match(/useState\("Tiền mặt"\)/g) || []).length, 1);
+  assert.match(posPage, /setPaymentMethod\("Tiền mặt"\)/);
+  assert.doesNotMatch(reports, /Sản phẩm có lượng tồn thấp/);
+  assert.match(inventory, /categoryFilter/);
+  assert.match(inventory, /SKU_ASC/);
+  assert.match(inventory, /Mã A–Z/);
+  assert.doesNotMatch(excelTools, /Nhà phân phối|Điện thoại NPP/);
+  assert.doesNotMatch(dashboard, /So với tuần trước|Mục tiêu tháng này|Cần nhập thêm hàng|Tổng số nhân viên/);
+  assert.doesNotMatch(dashboard, /Hết hàng được ưu tiên/);
+  assert.match(sidebar, /v2\.10\.0/);
+  assert.doesNotMatch(sidebar, /TABLET POS/);
+  assert.doesNotMatch(printDialog, /FlowPOS sẽ căn đúng bố cục|Bố cục nhỏ gọn/);
+  assert.match(printDialog, /printMessage/);
+});
+
 test("đăng ký OWNER đầu tiên được khóa trong transaction PostgreSQL", async () => {
   const authRoute = await readFile(new URL("../src/routes/auth.routes.js", import.meta.url), "utf8");
   assert.match(authRoute, /pg_advisory_xact_lock\(15005001\)::text/);
