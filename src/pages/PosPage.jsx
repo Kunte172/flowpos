@@ -9,7 +9,7 @@ import { useApp } from "../store/AppContext";
 import { money } from "../utils/format";
 import { announceSaleCompleted } from "../utils/deviceNotifications";
 import { calculateCheckoutTotals } from "../utils/discounts";
-import { matchesSearchTokens, normalizeSearch } from "../utils/search";
+import { normalizeSearch, searchRelevance } from "../utils/search";
 import { buildVietQrUrl } from "../utils/vietqr";
 
 function createRequestKey() {
@@ -26,8 +26,13 @@ const ProductGrid = memo(function ProductGrid({ products, query, addToCart }) {
   const deferredQuery = useDeferredValue(query);
   const [visibleCount, setVisibleCount] = useState(40);
   const filtered = useMemo(() => {
-    return products.filter((product) => product.isForSale !== false
-      && matchesSearchTokens(`${product.name} ${product.sku} ${product.category || ""} ${product.unit || ""}`, deferredQuery));
+    const activeProducts = products.filter((product) => product.isForSale !== false);
+    if (!deferredQuery.trim()) return activeProducts;
+    return activeProducts
+      .map((product) => ({ product, score: searchRelevance({ primary: product.name, code: product.sku, fields: [product.category, product.unit] }, deferredQuery) }))
+      .filter(({ score }) => score >= 0)
+      .sort((a, b) => b.score - a.score || a.product.name.localeCompare(b.product.name, "vi", { numeric: true, sensitivity: "base" }))
+      .map(({ product }) => product);
   }, [deferredQuery, products]);
 
   useEffect(() => { setVisibleCount(40); }, [deferredQuery]);
@@ -112,12 +117,14 @@ export default function PosPage({ sidebarOpen = false, closeSidebar }) {
     const keyword = normalizeSearch(deferredCustomerQuery);
     if (!keyword) return [];
     return customers
-      .filter((customer) => matchesSearchTokens(`${customer.name} ${customer.phone || ""} ${customer.group || ""}`, deferredCustomerQuery))
+      .map((customer) => ({ customer, score: searchRelevance({ primary: customer.name, fields: [customer.phone, customer.group] }, deferredCustomerQuery) }))
+      .filter(({ score }) => score >= 0)
       .sort((a, b) => {
-        const aStarts = normalizeSearch(a.name).startsWith(keyword) ? 1 : 0;
-        const bStarts = normalizeSearch(b.name).startsWith(keyword) ? 1 : 0;
-        return bStarts - aStarts || (b.totalSpent || 0) - (a.totalSpent || 0) || a.name.localeCompare(b.name, "vi");
+        const aStarts = normalizeSearch(a.customer.name).startsWith(keyword) ? 1 : 0;
+        const bStarts = normalizeSearch(b.customer.name).startsWith(keyword) ? 1 : 0;
+        return b.score - a.score || bStarts - aStarts || (b.customer.totalSpent || 0) - (a.customer.totalSpent || 0) || a.customer.name.localeCompare(b.customer.name, "vi");
       })
+      .map(({ customer }) => customer)
       .slice(0, 3);
   }, [deferredCustomerQuery, customers]);
 

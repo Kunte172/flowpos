@@ -13,7 +13,7 @@ const { publicOrder } = await import("../src/utils/order.js");
 const { LATEST_MIGRATION } = await import("../src/config/database.js");
 const { buildInventorySuggestions, findSupplier } = await import("../../src/utils/inventorySuggestions.js");
 const { vietnameseMoneyWords } = await import("../../src/utils/vietnameseNumber.js");
-const { matchesSearchTokens, normalizeSearch } = await import("../../src/utils/search.js");
+const { matchesSearchTokens, normalizeSearch, normalizeProductCode, searchRelevance } = await import("../../src/utils/search.js");
 const { fillMissingProductSkus, nextProductSku } = await import("../src/utils/product-sku.js");
 
 test("tự cấp mã SP và giữ nguyên mã sản phẩm người dùng nhập", async () => {
@@ -79,10 +79,21 @@ test("tính đồng thời chiết khấu từng mặt hàng và toàn hóa đơ
 test("tìm sản phẩm tiếng Việt không dấu theo nhiều từ không liền nhau", () => {
   assert.equal(normalizeSearch("Ống nước Đệ Nhất"), "ong nuoc de nhat");
   assert.equal(matchesSearchTokens("Ống 90 C1", "ong c1"), true);
+  assert.equal(matchesSearchTokens("Ống 90 C1", "ống c1"), true);
   assert.equal(matchesSearchTokens("Ống nhựa 90 C1", "c1 ong"), true);
   assert.equal(matchesSearchTokens("Ống 90 C2", "ong c1"), false);
+  assert.equal(matchesSearchTokens("Ong mật", "ống"), false);
+  assert.equal(matchesSearchTokens("Bánh xe không phanh", "ong"), false);
   assert.equal(matchesSearchTokens("Bánh xe đen", "bxd"), true);
   assert.equal(matchesSearchTokens("SP000125 Ống 21 C1", "125 ong"), true);
+  assert.equal(matchesSearchTokens("SP000125 Ống 21 C1", "sp125"), true);
+  assert.equal(matchesSearchTokens("Ống 21 C1", "ong 1"), true);
+  assert.equal(matchesSearchTokens("Ống 21 C2", "ong 1"), false);
+  assert.equal(normalizeProductCode("SP-000125"), "sp125");
+  assert.ok(searchRelevance({ primary: "Ống 90 C1", code: "SP000125" }, "ống 90 c1")
+    > searchRelevance({ primary: "Ống nhựa 90 C1", code: "SP000126" }, "ống 90 c1"));
+  assert.ok(searchRelevance({ primary: "Ống nhựa 90 C1" }, "ống 90 c1")
+    > searchRelevance({ primary: "Van cho ống 90 C1" }, "ống 90 c1"));
 });
 
 test("điều chỉnh giá từng dòng tự nhận diện tăng giảm và chỉ ghi chiết khấu khi giảm", () => {
@@ -306,7 +317,7 @@ test("sản phẩm ngừng kinh doanh bị chặn ở POS và giao diện không
   assert.match(posPage, /auto-fill,minmax\(150px,1fr\)/);
   assert.match(posPage, /showMobileCart/);
   assert.match(posPage, /Xem thêm/);
-  assert.match(posPage, /matchesSearchTokens/);
+  assert.match(posPage, /searchRelevance/);
   assert.match(posPage, /QuantityControl/);
   assert.match(posPage, /aria-invalid/);
   assert.match(posPage, /hasQuantityErrors/);
@@ -347,16 +358,21 @@ test("sidebar tablet đóng mở đúng, khóa cuộn mobile và topbar tối gi
 
 test("tất cả tìm kiếm dùng tiếng Việt không dấu và có nút xóa", async () => {
   const searchField = await readFile(new URL("../../src/components/SearchField.jsx", import.meta.url), "utf8");
+  const pos = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
   const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
   const customers = await readFile(new URL("../../src/pages/CustomersPage.jsx", import.meta.url), "utf8");
   const invoices = await readFile(new URL("../../src/pages/InvoicesPage.jsx", import.meta.url), "utf8");
   const stockReceipt = await readFile(new URL("../../src/components/BulkStockReceiptModal.jsx", import.meta.url), "utf8");
+  const orderRoutes = await readFile(new URL("../src/routes/orders.routes.js", import.meta.url), "utf8");
   assert.match(searchField, /title="Xóa tìm kiếm"/);
   assert.match(searchField, /onChange\(""\)/);
-  for (const source of [inventory, customers, invoices, stockReceipt]) {
+  for (const source of [pos, inventory, customers, invoices, stockReceipt]) {
     assert.match(source, /SearchField/);
-    assert.match(source, /matchesSearchTokens/);
+    assert.match(source, /searchRelevance/);
   }
+  assert.match(invoices, /\/api\/orders\?search=/);
+  assert.match(orderRoutes, /searchRelevance/);
+  assert.match(orderRoutes, /take: search \? 5_000 : 500/);
 });
 
 test("thêm hàng để trống số và cho nhập giá bán độc lập", async () => {
@@ -449,7 +465,7 @@ test("kho dùng card trên điện thoại và ẩn nhà phân phối khỏi lu�
   assert.doesNotMatch(productDetails, /> Nhà phân phối/);
 });
 
-test("v2.12 gộp chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
+test("v2.12.1 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
   const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
   const reports = await readFile(new URL("../../src/pages/ReportsPage.jsx", import.meta.url), "utf8");
   const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
@@ -467,7 +483,7 @@ test("v2.12 gộp chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", 
   assert.doesNotMatch(excelTools, /Nhà phân phối|Điện thoại NPP/);
   assert.doesNotMatch(dashboard, /So với tuần trước|Mục tiêu tháng này|Cần nhập thêm hàng|Tổng số nhân viên/);
   assert.doesNotMatch(dashboard, /Hết hàng được ưu tiên/);
-  assert.match(sidebar, /v2\.12\.0/);
+  assert.match(sidebar, /v2\.12\.1/);
   assert.doesNotMatch(sidebar, /TABLET POS/);
   assert.doesNotMatch(printDialog, /FlowPOS sẽ căn đúng bố cục|Bố cục nhỏ gọn/);
   assert.match(printDialog, /printMessage/);

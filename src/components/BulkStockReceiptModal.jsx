@@ -3,7 +3,7 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useSta
 import { money } from "../utils/format";
 import { calculateProductPricing } from "../utils/pricing";
 import { buildInventorySuggestions } from "../utils/inventorySuggestions";
-import { matchesSearchTokens } from "../utils/search";
+import { searchRelevance } from "../utils/search";
 import SearchField from "./SearchField";
 
 let sequence = 0;
@@ -138,7 +138,14 @@ export default function BulkStockReceiptModal({ products, onClose, onSave }) {
     return () => { document.body.style.overflow = previousOverflow; };
   }, []);
 
-  const filtered = useMemo(() => products.filter((product) => matchesSearchTokens(`${product.sku} ${product.name} ${product.category || ""} ${product.unit || ""}`, deferredQuery)), [products, deferredQuery]);
+  const filtered = useMemo(() => {
+    if (!deferredQuery.trim()) return products;
+    return products
+      .map((product) => ({ product, score: searchRelevance({ primary: product.name, code: product.sku, fields: [product.category, product.unit] }, deferredQuery) }))
+      .filter(({ score }) => score >= 0)
+      .sort((a, b) => b.score - a.score || a.product.name.localeCompare(b.product.name, "vi", { numeric: true, sensitivity: "base" }))
+      .map(({ product }) => product);
+  }, [products, deferredQuery]);
 
   const addExisting = useCallback((product) => setLines((current) => {
     const found = current.find((line) => line.productId === product.id);

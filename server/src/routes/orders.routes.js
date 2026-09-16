@@ -10,6 +10,7 @@ import { authorizePermission } from "../middleware/authorize.js";
 import { HttpError } from "../utils/http-error.js";
 import { publicOrder } from "../utils/order.js";
 import { calculateAdjustedOrderLine, calculateOrderTotals } from "../utils/discounts.js";
+import { searchRelevance } from "../utils/search.js";
 import { writeAudit } from "../services/audit.service.js";
 
 const router = Router();
@@ -38,6 +39,9 @@ const eInvoiceDraftSchema = z.object({
   buyerAddress: z.string().trim().max(300).optional().default(""),
   buyerEmail: z.union([z.email(), z.literal("")]).optional().default(""),
 });
+const orderSearchSchema = z.object({
+  search: z.string().trim().max(160).optional().default(""),
+});
 
 function createOrderCode() {
   const date = new Date().toISOString().slice(0, 10).replaceAll("-", "");
@@ -47,13 +51,20 @@ function createOrderCode() {
 router.use(authenticate);
 
 router.get("/", authorizePermission(PERMISSIONS.ORDERS_VIEW), asyncHandler(async (req, res) => {
+  const { search } = orderSearchSchema.parse(req.query);
   const orders = await prisma.order.findMany({
     where: { storeId: req.auth.user.storeId, isDeleted: false },
     include: { items: true },
     orderBy: { createdAt: "desc" },
-    take: 500,
+    take: search ? 5_000 : 500,
   });
-  res.json({ orders: orders.map(publicOrder) });
+  const publicOrders = orders.map(publicOrder);
+  const ranked = search ? publicOrders
+    .map((order) => ({ order, score: searchRelevance({ primary: order.customer, code: order.id, fields: [order.payment, order.status] }, search) }))
+    .filter(({ score }) => score >= 0)
+    .sort((a, b) => b.score - a.score || new Date(b.order.createdAt) - new Date(a.order.createdAt))
+    .map(({ order }) => order) : publicOrders;
+  res.json({ orders: ranked, searchLimitReached: Boolean(search && orders.length === 5_000) });
 }));
 
 router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (req, res) => {

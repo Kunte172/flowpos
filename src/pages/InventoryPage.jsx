@@ -10,7 +10,7 @@ import { PERMISSIONS } from "../auth/permissions";
 import { useApp } from "../store/AppContext";
 import { money } from "../utils/format";
 import { buildInventorySuggestions } from "../utils/inventorySuggestions";
-import { matchesSearchTokens } from "../utils/search";
+import { searchRelevance } from "../utils/search";
 
 export default function InventoryPage() {
   const {
@@ -35,15 +35,18 @@ export default function InventoryPage() {
   const deferredQuery = useDeferredValue(query);
   const suggestions = useMemo(() => buildInventorySuggestions(products), [products]);
 
-  const filtered = useMemo(() => products.filter((product) =>
-    (!onlyLow || product.stock <= product.minStock)
-    && (categoryFilter === "ALL" || product.category === categoryFilter)
-    && matchesSearchTokens(`${product.name} ${product.sku} ${product.category || ""} ${product.unit || ""}`, deferredQuery))
+  const filtered = useMemo(() => products
+    .filter((product) => (!onlyLow || product.stock <= product.minStock)
+      && (categoryFilter === "ALL" || product.category === categoryFilter))
+    .map((product) => ({ product, score: searchRelevance({ primary: product.name, code: product.sku, fields: [product.category, product.unit] }, deferredQuery) }))
+    .filter(({ score }) => score >= 0)
     .sort((a, b) => {
-      if (sortOrder === "SKU_DESC") return b.sku.localeCompare(a.sku, "vi", { numeric: true, sensitivity: "base" });
-      if (sortOrder === "NAME_ASC") return a.name.localeCompare(b.name, "vi", { numeric: true, sensitivity: "base" });
-      return a.sku.localeCompare(b.sku, "vi", { numeric: true, sensitivity: "base" });
-    }), [categoryFilter, onlyLow, products, deferredQuery, sortOrder]);
+      if (deferredQuery.trim() && b.score !== a.score) return b.score - a.score;
+      if (sortOrder === "SKU_DESC") return b.product.sku.localeCompare(a.product.sku, "vi", { numeric: true, sensitivity: "base" });
+      if (sortOrder === "NAME_ASC") return a.product.name.localeCompare(b.product.name, "vi", { numeric: true, sensitivity: "base" });
+      return a.product.sku.localeCompare(b.product.sku, "vi", { numeric: true, sensitivity: "base" });
+    })
+    .map(({ product }) => product), [categoryFilter, onlyLow, products, deferredQuery, sortOrder]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pagedProducts = filtered.slice((page - 1) * pageSize, page * pageSize);
 

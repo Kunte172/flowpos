@@ -4,7 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
 import { useApp } from "../store/AppContext";
 import { money } from "../utils/format";
-import { matchesSearchTokens } from "../utils/search";
+import { searchRelevance } from "../utils/search";
 import SearchField from "../components/SearchField";
 
 export default function CustomersPage() {
@@ -18,8 +18,14 @@ export default function CustomersPage() {
   const [message, setMessage] = useState("");
   const deferredQuery = useDeferredValue(query);
 
-  const filtered = useMemo(() => customers.filter((item) =>
-    matchesSearchTokens(`${item.name} ${item.phone || ""} ${item.group || ""}`, deferredQuery)), [customers, deferredQuery]);
+  const filtered = useMemo(() => {
+    if (!deferredQuery.trim()) return customers;
+    return customers
+      .map((item) => ({ item, score: searchRelevance({ primary: item.name, fields: [item.phone, item.group] }, deferredQuery) }))
+      .filter(({ score }) => score >= 0)
+      .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name, "vi", { sensitivity: "base" }))
+      .map(({ item }) => item);
+  }, [customers, deferredQuery]);
   const selected = customers.find((item) => item.id === selectedId) || null;
   const editing = formMode === "edit" ? selected : null;
 

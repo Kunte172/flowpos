@@ -1,5 +1,6 @@
 import { Eye, EyeOff, FileBadge2, FilePlus2, FileText, Filter, Printer, QrCode, ReceiptText, RefreshCw, Settings, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { apiFetch } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
 import VietQrSettingsModal from "../components/VietQrSettingsModal";
@@ -10,7 +11,7 @@ import SearchField from "../components/SearchField";
 import { useApp } from "../store/AppContext";
 import { money, shortDate } from "../utils/format";
 import { buildVietQrUrl } from "../utils/vietqr";
-import { matchesSearchTokens } from "../utils/search";
+import { searchRelevance } from "../utils/search";
 
 const statuses = ["Đang xử lý", "Đang giao", "Đã thanh toán", "Đã hủy"];
 
@@ -22,6 +23,10 @@ export default function InvoicesPage({ navigate }) {
   const canManagePayment = can(PERMISSIONS.PAYMENT_SETTINGS_MANAGE);
   const canManageEInvoice = can(PERMISSIONS.E_INVOICE_MANAGE);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
+  const [remoteOrders, setRemoteOrders] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const [filter, setFilter] = useState("Tất cả");
   const [showSettings, setShowSettings] = useState(false);
   const [selectedId, setSelectedId] = useState(orders[0]?.id || "");
@@ -33,15 +38,46 @@ export default function InvoicesPage({ navigate }) {
   const [showEInvoice, setShowEInvoice] = useState(false);
   const [showPrintDialog, setShowPrintDialog] = useState(false);
 
-  const filtered = useMemo(() => orders.filter((order) =>
-    (filter === "Tất cả" || order.status === filter)
-    && matchesSearchTokens(`${order.id} ${order.customer || ""} ${order.payment || ""} ${order.status || ""}`, query)), [filter, orders, query]);
+  const searchActive = Boolean(deferredQuery.trim());
+  const sourceOrders = searchActive ? remoteOrders : orders;
+  const filtered = useMemo(() => sourceOrders
+    .map((order) => ({ order, score: searchRelevance({ primary: order.customer, code: order.id, fields: [order.payment, order.status] }, deferredQuery) }))
+    .filter(({ order, score }) => (filter === "Tất cả" || order.status === filter) && score >= 0)
+    .sort((a, b) => b.score - a.score || new Date(b.order.createdAt) - new Date(a.order.createdAt))
+    .map(({ order }) => order), [deferredQuery, filter, sourceOrders]);
   const pageSize = 20;
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pagedOrders = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   useEffect(() => { setPage(1); }, [filter, query]);
   useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
+
+  useEffect(() => {
+    const search = deferredQuery.trim();
+    if (!search) {
+      setRemoteOrders([]);
+      setSearching(false);
+      setSearchError("");
+      return undefined;
+    }
+    let active = true;
+    setSearching(true);
+    setSearchError("");
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await apiFetch(`/api/orders?search=${encodeURIComponent(search)}`);
+        if (active) setRemoteOrders(data.orders || []);
+      } catch (requestError) {
+        if (active) {
+          setRemoteOrders([]);
+          setSearchError(requestError.message || "Không tìm được hóa đơn.");
+        }
+      } finally {
+        if (active) setSearching(false);
+      }
+    }, 180);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [deferredQuery]);
 
   useEffect(() => {
     if (!filtered.some((order) => order.id === selectedId)) setSelectedId(filtered[0]?.id || "");
@@ -63,6 +99,7 @@ export default function InvoicesPage({ navigate }) {
     setError("");
     try {
       await deleteOrder(selected.id);
+      setRemoteOrders((current) => current.filter((order) => order.id !== selected.id));
     } catch (requestError) {
       setError(requestError.message || "Không xóa được hóa đơn.");
     } finally {
@@ -72,11 +109,11 @@ export default function InvoicesPage({ navigate }) {
 
   return <div className="space-y-5">
     <div className="print-hidden flex items-center gap-2"><button onClick={() => navigate("pos")} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-extrabold text-white"><FilePlus2 size={16} /> Tạo hóa đơn</button>{canManagePayment && <button onClick={() => setShowSettings(true)} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-xs font-bold text-blue-700"><Settings size={16} /> VietQR</button>}</div>
-    {error && <div role="alert" className="print-hidden rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error}</div>}
+    {(error || searchError) && <div role="alert" className="print-hidden rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error || searchError}</div>}
 
     <div className="grid gap-5 xl:grid-cols-[340px_1fr]">
       <aside className="print-hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 p-4"><p className="font-extrabold text-slate-900">Danh sách đơn hàng</p><p className="mt-1 text-xs text-slate-500">{filtered.length}/{orders.length} đơn đang hiển thị</p><SearchField value={query} onChange={setQuery} ariaLabel="Tìm hóa đơn" placeholder="Mã đơn hoặc khách hàng" className="mt-3" /><label className="relative mt-2 block"><Filter size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><select value={filter} onChange={(event) => setFilter(event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm"><option>Tất cả</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label></div>
+        <div className="border-b border-slate-100 p-4"><p className="font-extrabold text-slate-900">Danh sách đơn hàng</p><p className="mt-1 text-xs text-slate-500">{searching ? "Đang tìm toàn bộ hóa đơn..." : `${filtered.length}/${sourceOrders.length} đơn đang hiển thị`}</p><SearchField value={query} onChange={setQuery} ariaLabel="Tìm hóa đơn" placeholder="Mã đơn hoặc khách hàng" className="mt-3" /><label className="relative mt-2 block"><Filter size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><select value={filter} onChange={(event) => setFilter(event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm"><option>Tất cả</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label></div>
         <div className="max-h-[70vh] overflow-y-auto p-2">
           {pagedOrders.map((order) => <button key={order.id} onClick={() => setSelectedId(order.id)} className={`mb-2 flex w-full items-start gap-3 rounded-xl p-3 text-left transition ${selected?.id === order.id ? "bg-blue-50 ring-1 ring-blue-200" : "hover:bg-slate-50"}`}><span className={`grid size-9 shrink-0 place-items-center rounded-lg ${selected?.id === order.id ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500"}`}><ReceiptText size={17} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold text-slate-800">{order.id}</span><span className="mt-1 block truncate text-xs text-slate-500">{order.customer} · {shortDate(order.createdAt)}</span><span className="mt-1 block text-sm font-bold text-blue-700">{money(order.total)}</span></span><Eye size={16} className="mt-1 shrink-0 text-slate-400" /></button>)}
           {!filtered.length && <div className="py-12 text-center text-sm text-slate-500"><FileText className="mx-auto mb-3 text-slate-300" />Không có đơn hàng phù hợp.</div>}
