@@ -465,7 +465,7 @@ test("kho dùng card trên điện thoại và ẩn nhà phân phối khỏi lu�
   assert.doesNotMatch(productDetails, /> Nhà phân phối/);
 });
 
-test("v2.12.1 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
+test("v2.12.2 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
   const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
   const reports = await readFile(new URL("../../src/pages/ReportsPage.jsx", import.meta.url), "utf8");
   const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
@@ -483,10 +483,18 @@ test("v2.12.1 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao"
   assert.doesNotMatch(excelTools, /Nhà phân phối|Điện thoại NPP/);
   assert.doesNotMatch(dashboard, /So với tuần trước|Mục tiêu tháng này|Cần nhập thêm hàng|Tổng số nhân viên/);
   assert.doesNotMatch(dashboard, /Hết hàng được ưu tiên/);
-  assert.match(sidebar, /v2\.12\.1/);
+  assert.match(sidebar, /v2\.12\.2/);
   assert.doesNotMatch(sidebar, /TABLET POS/);
   assert.doesNotMatch(printDialog, /FlowPOS sẽ căn đúng bố cục|Bố cục nhỏ gọn/);
   assert.match(printDialog, /printMessage/);
+});
+
+test("tab hóa đơn giữ bố cục hai cột từ màn hình máy tính bảng", async () => {
+  const invoicePage = await readFile(new URL("../../src/pages/InvoicesPage.jsx", import.meta.url), "utf8");
+  assert.match(invoicePage, /md:grid-cols-\[minmax\(260px,32%\)_minmax\(0,1fr\)\]/);
+  assert.match(invoicePage, /lg:grid-cols-\[300px_minmax\(0,1fr\)\]/);
+  assert.match(invoicePage, /md:sticky md:top-24/);
+  assert.match(invoicePage, /<section className="min-w-0 overflow-hidden/);
 });
 
 test("v2.12 có tên ngân hàng, khoảng ngày báo cáo và xóa nhật ký có chọn", async () => {
