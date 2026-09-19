@@ -1,4 +1,4 @@
-const CACHE_NAME = "flowpos-shell-v2.13.0-operations";
+const CACHE_NAME = "flowpos-shell-v2.13.1-a5-meta";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/flowpos-192.png", "/icons/flowpos-512.png"];
 
 self.addEventListener("install", (event) => {

@@ -27,7 +27,7 @@ const PRINT_PROFILES = {
     qrSize: 240, qrY: 24, invoiceTitleSize: 60, invoiceTitleY: 32, invoiceTitleLine: 66,
     serviceSize: 34, serviceY: 140, serviceGap: 42, serviceLine: 38,
     headerRuleY: 346, headerEndY: 376,
-    metaSize: 41, metaGap: 54, metaLine: 48, metaHeight: 124,
+    metaSize: 31, metaGap: 42, metaLine: 36, metaHeight: 105,
     tableHeaderSize: 38, tableHeaderHeight: 60, tableHeaderLine: 44,
     bodySize: 48, numericSize: 41, bodyLine: 54, rowMin: 60, discountRowMin: 84,
     totalLabelSize: 48, totalNumericSize: 41, totalHeight: 60,
@@ -159,8 +159,8 @@ function drawMeta(context, invoice, y, profile) {
   let rowY = y + 8;
   for (let row = 0; row < values.length; row += 2) {
     const rowValues = values.slice(row, row + 2);
-    const lineCounts = rowValues.map((value) => Math.min(2, wrapLines(context, value, width).length));
-    rowValues.forEach((value, column) => drawWrapped(context, value, pageLeft(profile) + (column * (width + 34)), rowY, width, profile.metaLine, { maxLines: 2 }));
+    const lineCounts = rowValues.map((value, column) => Math.min(profile === PRINT_PROFILES.A5 && column === 1 ? 1 : 2, wrapLines(context, value, width).length));
+    rowValues.forEach((value, column) => drawWrapped(context, value, pageLeft(profile) + (column * (width + 34)), rowY, width, profile.metaLine, { maxLines: profile === PRINT_PROFILES.A5 && column === 1 ? 1 : 2 }));
     rowY += Math.max(profile.metaGap, Math.max(...lineCounts, 1) * profile.metaLine);
   }
   return rowY + 8;

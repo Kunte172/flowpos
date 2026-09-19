@@ -273,7 +273,7 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(invoiceImage, /qrSize: 240/);
   assert.match(invoiceImage, /storeTextSize: 30/);
   assert.match(invoiceImage, /metaSize: 34/);
-  assert.match(invoiceImage, /metaSize: 41/);
+  assert.match(invoiceImage, /metaSize: 31/);
   assert.match(invoiceImage, /index === storeLines\.length - 1 \? 2 : 1/);
   assert.match(invoiceImage, /tableHeaderSize: 30/);
   assert.match(invoiceImage, /tableHeaderSize: 38/);
@@ -466,7 +466,7 @@ test("kho dùng card trên điện thoại và ẩn nhà phân phối khỏi lu�
   assert.doesNotMatch(productDetails, /> Nhà phân phối/);
 });
 
-test("v2.13.0 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
+test("v2.13.1 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
   const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
   const reports = await readFile(new URL("../../src/pages/ReportsPage.jsx", import.meta.url), "utf8");
   const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
@@ -484,7 +484,7 @@ test("v2.13.0 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao"
   assert.doesNotMatch(excelTools, /Nhà phân phối|Điện thoại NPP/);
   assert.doesNotMatch(dashboard, /So với tuần trước|Mục tiêu tháng này|Cần nhập thêm hàng|Tổng số nhân viên/);
   assert.doesNotMatch(dashboard, /Hết hàng được ưu tiên/);
-  assert.match(sidebar, /v2\.13\.0/);
+  assert.match(sidebar, /v2\.13\.1/);
   assert.doesNotMatch(sidebar, /TABLET POS/);
   assert.doesNotMatch(printDialog, /FlowPOS sẽ căn đúng bố cục|Bố cục nhỏ gọn/);
   assert.match(printDialog, /printMessage/);
@@ -518,10 +518,12 @@ test("v2.13 cập nhật Excel, VietQR, hóa đơn và chi tiết thiếu giá n
   assert.doesNotMatch(notifications, /EINVOICE_DRAFT|FileClock/);
   assert.match(notifications, /page: "team"/);
 
-  assert.match(printCss, /invoice-paper-a5 \.invoice-a5-meta \{ font-size: 18px/);
+  assert.match(printCss, /invoice-paper-a5 \.invoice-a5-meta \{ font-size: 13\.5px/);
+  assert.match(printCss, /invoice-paper-a5 \.invoice-a5-meta p:nth-child\(even\) \{ white-space: nowrap/);
   assert.match(printCss, /invoice-paper-a4 \.invoice-a5-meta \{ font-size: 14px/);
   assert.match(invoiceImage, /metaSize: 34[\s\S]*totalNumericSize: 34/);
-  assert.match(invoiceImage, /metaSize: 41[\s\S]*totalNumericSize: 41/);
+  assert.match(invoiceImage, /metaSize: 31[\s\S]*totalNumericSize: 41/);
+  assert.match(invoiceImage, /profile === PRINT_PROFILES\.A5 && column === 1 \? 1 : 2/);
   assert.match(invoiceImage, /maxLines: 2/);
 
   assert.match(profitReport, /> Xem<\/button>/);
