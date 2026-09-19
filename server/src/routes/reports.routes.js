@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma.js";
 import { asyncHandler } from "../middleware/async-handler.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorizePermission } from "../middleware/authorize.js";
+import { buildInventoryVelocity } from "../utils/inventory-velocity.js";
 
 const router = Router();
 const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1_000;
@@ -23,6 +24,9 @@ const customReportSchema = z.object({
     const rangeDays = Math.floor((Date.parse(`${value.to}T00:00:00Z`) - Date.parse(`${value.from}T00:00:00Z`)) / DAY_MS) + 1;
     if (rangeDays > 366) context.addIssue({ code: "custom", path: ["to"], message: "Khoảng báo cáo tối đa là 366 ngày." });
   }
+});
+const inventoryVelocitySchema = z.object({
+  days: z.coerce.number().int().refine((value) => [7, 30, 90].includes(value), "Khoảng phân tích chỉ hỗ trợ 7, 30 hoặc 90 ngày.").default(30),
 });
 
 function shiftedDate(value) {
@@ -128,6 +132,59 @@ router.get("/profit", authenticate, authorizePermission(PERMISSIONS.PROFIT_VIEW)
   });
 
   res.json({ profit: buildProfitReport(orders) });
+}));
+
+router.get("/inventory-velocity", authenticate, authorizePermission(PERMISSIONS.REPORTS_VIEW), asyncHandler(async (req, res) => {
+  const { days } = inventoryVelocitySchema.parse(req.query);
+  const storeId = req.auth.user.storeId;
+  const now = new Date();
+  const shiftedToday = shiftedDate(now);
+  shiftedToday.setUTCHours(0, 0, 0, 0);
+  const start = new Date(shiftedToday.getTime() - BANGKOK_OFFSET_MS - ((days - 1) * DAY_MS));
+
+  const [store, products, orderResults, inboundResults, latestInboundResults] = await Promise.all([
+    prisma.store.findUnique({ where: { id: storeId }, select: { createdAt: true } }),
+    prisma.product.findMany({
+      where: { storeId, isActive: true },
+      select: { id: true, sku: true, name: true, category: true, unit: true, stock: true, minStock: true, createdAt: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.order.findMany({
+      where: { storeId, isDeleted: false, status: "Đã hoàn thành", createdAt: { gte: start } },
+      select: { id: true, code: true, createdAt: true, items: { select: { productId: true, quantity: true, subtotal: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 50_001,
+    }),
+    prisma.stockMovement.groupBy({
+      by: ["productId"],
+      where: { storeId, type: "IN", createdAt: { gte: start } },
+      _sum: { quantity: true },
+      _max: { createdAt: true },
+    }),
+    prisma.stockMovement.groupBy({
+      by: ["productId"],
+      where: { storeId, type: "IN" },
+      _max: { createdAt: true },
+    }),
+  ]);
+
+  const truncated = orderResults.length > 50_000;
+  const analysis = buildInventoryVelocity({
+    products,
+    orders: orderResults.slice(0, 50_000),
+    inbound: inboundResults.map((item) => ({
+      productId: item.productId,
+      quantity: item._sum.quantity || 0,
+      lastInboundAt: item._max.createdAt,
+    })),
+    latestInbound: latestInboundResults.map((item) => ({ productId: item.productId, lastInboundAt: item._max.createdAt })),
+    requestedDays: days,
+    storeCreatedAt: store?.createdAt || now,
+    now,
+    truncated,
+  });
+
+  res.json({ analysis });
 }));
 
 router.get("/custom", authenticate, authorizePermission(PERMISSIONS.REPORTS_VIEW), asyncHandler(async (req, res) => {

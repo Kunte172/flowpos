@@ -16,6 +16,7 @@ const { vietnameseMoneyWords } = await import("../../src/utils/vietnameseNumber.
 const { matchesSearchTokens, normalizeSearch, normalizeProductCode, searchRelevance } = await import("../../src/utils/search.js");
 const { fillMissingProductSkus, nextProductSku } = await import("../src/utils/product-sku.js");
 const { buildProfitReport } = await import("../src/routes/reports.routes.js");
+const { buildInventoryVelocity } = await import("../src/utils/inventory-velocity.js");
 
 test("tự cấp mã SP và giữ nguyên mã sản phẩm người dùng nhập", async () => {
   assert.equal(nextProductSku([]), "SP000001");
@@ -469,7 +470,7 @@ test("kho dùng card trên điện thoại và ẩn nhà phân phối khỏi lu�
   assert.doesNotMatch(productDetails, /> Nhà phân phối/);
 });
 
-test("v2.14.0 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
+test("v2.15.0 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
   const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
   const reports = await readFile(new URL("../../src/pages/ReportsPage.jsx", import.meta.url), "utf8");
   const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
@@ -487,7 +488,7 @@ test("v2.14.0 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao"
   assert.doesNotMatch(excelTools, /Nhà phân phối|Điện thoại NPP/);
   assert.doesNotMatch(dashboard, /So với tuần trước|Mục tiêu tháng này|Cần nhập thêm hàng|Tổng số nhân viên/);
   assert.doesNotMatch(dashboard, /Hết hàng được ưu tiên/);
-  assert.match(sidebar, /v2\.14\.0/);
+  assert.match(sidebar, /v2\.15\.0/);
   assert.doesNotMatch(sidebar, /TABLET POS/);
   assert.doesNotMatch(printDialog, /FlowPOS sẽ căn đúng bố cục|Bố cục nhỏ gọn/);
   assert.match(printDialog, /printMessage/);
@@ -582,6 +583,67 @@ test("tab hóa đơn giữ bố cục hai cột từ màn hình máy tính bản
   assert.match(invoicePage, /lg:grid-cols-\[300px_minmax\(0,1fr\)\]/);
   assert.match(invoicePage, /md:sticky md:top-24/);
   assert.match(invoicePage, /<section className="min-w-0 overflow-hidden/);
+});
+
+test("phân tích nhịp bán không kết luận tồn lâu khi cửa hàng mới hoạt động", () => {
+  const now = new Date("2026-09-19T12:00:00Z");
+  const products = [
+    { id: "fast", sku: "SP000001", name: "Ống 90 C1", category: "Ống", unit: "Cây", stock: 0, minStock: 1, createdAt: "2026-09-10T00:00:00Z" },
+    { id: "single", sku: "SP000002", name: "Van 21", category: "Van", unit: "Cái", stock: 1, minStock: 0, createdAt: "2026-09-10T00:00:00Z" },
+    { id: "idle", sku: "SP000003", name: "Băng tan", category: "Phụ kiện", unit: "Cuộn", stock: 20, minStock: 2, createdAt: "2026-09-10T00:00:00Z" },
+  ];
+  const analysis = buildInventoryVelocity({
+    products,
+    orders: [
+      { id: "o1", createdAt: "2026-09-12T03:00:00Z", items: [{ productId: "fast", quantity: 1, subtotal: 10_000 }, { productId: "single", quantity: 1, subtotal: 5_000 }] },
+      { id: "o2", createdAt: "2026-09-16T03:00:00Z", items: [{ productId: "fast", quantity: 2, subtotal: 20_000 }] },
+    ],
+    requestedDays: 30,
+    storeCreatedAt: "2026-09-10T00:00:00Z",
+    now,
+  });
+  const fast = analysis.products.find((item) => item.id === "fast");
+  const single = analysis.products.find((item) => item.id === "single");
+  assert.equal(analysis.observedDays, 10);
+  assert.equal(analysis.dataConfidence, "LOW");
+  assert.equal(fast.isFast, true);
+  assert.equal(fast.needsReorder, true);
+  assert.equal(fast.confidence, "LOW");
+  assert.equal(single.isFast, false);
+  assert.equal(analysis.summary.slowMoving, 0);
+});
+
+test("phân tích nhịp bán trì hoãn cảnh báo hàng mùa vụ đến 90 ngày", () => {
+  const now = new Date("2026-09-19T12:00:00Z");
+  const base = {
+    orders: [], inbound: [], requestedDays: 90, now,
+    storeCreatedAt: "2026-01-01T00:00:00Z",
+  };
+  const products = [
+    { id: "regular", sku: "SP000010", name: "Ống PVC 21", category: "Ống", unit: "Cây", stock: 10, minStock: 1, createdAt: "2026-01-01T00:00:00Z" },
+    { id: "seasonal", sku: "SP000011", name: "Quạt treo tường", category: "Quạt", unit: "Cái", stock: 5, minStock: 1, createdAt: "2026-08-01T00:00:00Z" },
+  ];
+  const analysis = buildInventoryVelocity({ ...base, products });
+  assert.equal(analysis.products.find((item) => item.id === "regular").isSlow, true);
+  assert.equal(analysis.products.find((item) => item.id === "seasonal").seasonalHint, true);
+  assert.equal(analysis.products.find((item) => item.id === "seasonal").isSlow, false);
+});
+
+test("v2.15 có báo cáo nhịp bán, gợi ý nhập và xuất Excel", async () => {
+  const reportsPage = await readFile(new URL("../../src/pages/ReportsPage.jsx", import.meta.url), "utf8");
+  const velocityReport = await readFile(new URL("../../src/components/InventoryVelocityReport.jsx", import.meta.url), "utf8");
+  const reportRoutes = await readFile(new URL("../src/routes/reports.routes.js", import.meta.url), "utf8");
+  const velocityEngine = await readFile(new URL("../src/utils/inventory-velocity.js", import.meta.url), "utf8");
+  assert.match(reportsPage, /Nhịp bán/);
+  assert.match(velocityReport, /Tín hiệu bán tốt/);
+  assert.match(velocityReport, /Cần nhập sớm/);
+  assert.match(velocityReport, /Chậm luân chuyển/);
+  assert.match(velocityReport, /không kết luận tồn lâu trước 30 ngày/);
+  assert.match(velocityReport, /Mùa vụ\?/);
+  assert.match(velocityReport, /XLSX\.writeFile/);
+  assert.match(reportRoutes, /\/inventory-velocity/);
+  assert.match(reportRoutes, /status: "Đã hoàn thành"/);
+  assert.match(velocityEngine, /slowThreshold = seasonalHint \? 90 : 30/);
 });
 
 test("v2.12 có tên ngân hàng, khoảng ngày báo cáo và xóa nhật ký có chọn", async () => {
