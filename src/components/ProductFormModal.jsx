@@ -6,7 +6,7 @@ const EMPTY_PRODUCT = {
   sku: "",
   name: "",
   category: "",
-  unit: "cái",
+  unit: "Cái",
   supplierName: "",
   supplierPhone: "",
   listPrice: "",

@@ -12,7 +12,7 @@ const PRINT_PROFILES = {
     qrSize: 160, qrY: 4, invoiceTitleSize: 52, invoiceTitleY: 18, invoiceTitleLine: 56,
     serviceSize: 27, serviceY: 122, serviceGap: 36, serviceLine: 32,
     headerRuleY: 354, headerEndY: 384,
-    metaSize: 26, metaGap: 44, metaLine: 31, metaHeight: 105,
+    metaSize: 34, metaGap: 46, metaLine: 40, metaHeight: 105,
     tableHeaderSize: 30, tableHeaderHeight: 68, tableHeaderLine: 34,
     bodySize: 33, numericSize: 33, bodyLine: 40, rowMin: 78, discountRowMin: 78,
     totalLabelSize: 34, totalNumericSize: 34, totalHeight: 74,
@@ -27,7 +27,7 @@ const PRINT_PROFILES = {
     qrSize: 240, qrY: 24, invoiceTitleSize: 60, invoiceTitleY: 32, invoiceTitleLine: 66,
     serviceSize: 34, serviceY: 140, serviceGap: 42, serviceLine: 38,
     headerRuleY: 346, headerEndY: 376,
-    metaSize: 24, metaGap: 40, metaLine: 29, metaHeight: 100,
+    metaSize: 41, metaGap: 54, metaLine: 48, metaHeight: 124,
     tableHeaderSize: 38, tableHeaderHeight: 60, tableHeaderLine: 44,
     bodySize: 48, numericSize: 41, bodyLine: 54, rowMin: 60, discountRowMin: 84,
     totalLabelSize: 48, totalNumericSize: 41, totalHeight: 60,
@@ -156,8 +156,14 @@ function drawMeta(context, invoice, y, profile) {
   const values = texts(invoice, ".invoice-a5-meta p");
   setFont(context, profile.metaSize, 900);
   const width = (contentWidth(profile) - 34) / 2;
-  values.forEach((value, index) => drawWrapped(context, value, pageLeft(profile) + ((index % 2) * (width + 34)), y + (Math.floor(index / 2) * profile.metaGap), width, profile.metaLine, { maxLines: 1 }));
-  return y + profile.metaHeight;
+  let rowY = y + 8;
+  for (let row = 0; row < values.length; row += 2) {
+    const rowValues = values.slice(row, row + 2);
+    const lineCounts = rowValues.map((value) => Math.min(2, wrapLines(context, value, width).length));
+    rowValues.forEach((value, column) => drawWrapped(context, value, pageLeft(profile) + (column * (width + 34)), rowY, width, profile.metaLine, { maxLines: 2 }));
+    rowY += Math.max(profile.metaGap, Math.max(...lineCounts, 1) * profile.metaLine);
+  }
+  return rowY + 8;
 }
 const HEADERS = ["TT", "TÊN HÀNG", "ĐVT", "S.LƯỢNG", "ĐƠN GIÁ", "THÀNH TIỀN"];
 

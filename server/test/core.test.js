@@ -15,6 +15,7 @@ const { buildInventorySuggestions, findSupplier } = await import("../../src/util
 const { vietnameseMoneyWords } = await import("../../src/utils/vietnameseNumber.js");
 const { matchesSearchTokens, normalizeSearch, normalizeProductCode, searchRelevance } = await import("../../src/utils/search.js");
 const { fillMissingProductSkus, nextProductSku } = await import("../src/utils/product-sku.js");
+const { buildProfitReport } = await import("../src/routes/reports.routes.js");
 
 test("tự cấp mã SP và giữ nguyên mã sản phẩm người dùng nhập", async () => {
   assert.equal(nextProductSku([]), "SP000001");
@@ -271,8 +272,8 @@ test("hóa đơn A4/A5 giữ QR, dùng font ổn định và chỉ có một vù
   assert.match(invoiceImage, /qrSize: 160/);
   assert.match(invoiceImage, /qrSize: 240/);
   assert.match(invoiceImage, /storeTextSize: 30/);
-  assert.match(invoiceImage, /metaSize: 26/);
-  assert.match(invoiceImage, /metaSize: 24/);
+  assert.match(invoiceImage, /metaSize: 34/);
+  assert.match(invoiceImage, /metaSize: 41/);
   assert.match(invoiceImage, /index === storeLines\.length - 1 \? 2 : 1/);
   assert.match(invoiceImage, /tableHeaderSize: 30/);
   assert.match(invoiceImage, /tableHeaderSize: 38/);
@@ -465,7 +466,7 @@ test("kho dùng card trên điện thoại và ẩn nhà phân phối khỏi lu�
   assert.doesNotMatch(productDetails, /> Nhà phân phối/);
 });
 
-test("v2.12.2 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
+test("v2.13.0 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
   const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
   const reports = await readFile(new URL("../../src/pages/ReportsPage.jsx", import.meta.url), "utf8");
   const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
@@ -483,10 +484,58 @@ test("v2.12.2 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao"
   assert.doesNotMatch(excelTools, /Nhà phân phối|Điện thoại NPP/);
   assert.doesNotMatch(dashboard, /So với tuần trước|Mục tiêu tháng này|Cần nhập thêm hàng|Tổng số nhân viên/);
   assert.doesNotMatch(dashboard, /Hết hàng được ưu tiên/);
-  assert.match(sidebar, /v2\.12\.2/);
+  assert.match(sidebar, /v2\.13\.0/);
   assert.doesNotMatch(sidebar, /TABLET POS/);
   assert.doesNotMatch(printDialog, /FlowPOS sẽ căn đúng bố cục|Bố cục nhỏ gọn/);
   assert.match(printDialog, /printMessage/);
+});
+
+test("v2.13 cập nhật Excel, VietQR, hóa đơn và chi tiết thiếu giá nhập", async () => {
+  const excelTools = await readFile(new URL("../../src/components/ProductExcelTools.jsx", import.meta.url), "utf8");
+  const productForm = await readFile(new URL("../../src/components/ProductFormModal.jsx", import.meta.url), "utf8");
+  const stockModal = await readFile(new URL("../../src/components/BulkStockReceiptModal.jsx", import.meta.url), "utf8");
+  const setupRoutes = await readFile(new URL("../src/routes/setup.routes.js", import.meta.url), "utf8");
+  const invoices = await readFile(new URL("../../src/pages/InvoicesPage.jsx", import.meta.url), "utf8");
+  const team = await readFile(new URL("../../src/pages/TeamPage.jsx", import.meta.url), "utf8");
+  const notifications = await readFile(new URL("../../src/components/NotificationCenter.jsx", import.meta.url), "utf8");
+  const profitReport = await readFile(new URL("../../src/components/ProfitReport.jsx", import.meta.url), "utf8");
+  const reportRoutes = await readFile(new URL("../src/routes/reports.routes.js", import.meta.url), "utf8");
+  const printCss = await readFile(new URL("../../src/index.css", import.meta.url), "utf8");
+  const invoiceImage = await readFile(new URL("../../src/utils/invoiceCanvas.js", import.meta.url), "utf8");
+
+  assert.match(excelTools, /Trạng thái kinh doanh/);
+  assert.match(excelTools, /Ngừng kinh doanh/);
+  assert.match(excelTools, /isForSale === undefined \? \{\} : \{ isForSale \}/);
+  assert.match(excelTools, /trim\(\) \|\| "Cái"/);
+  assert.match(productForm, /unit: "Cái"/);
+  assert.match(stockModal, /unit: "Cái"/);
+  assert.match(setupRoutes, /unit: z\.string\(\)\.trim\(\)\.min\(1\)\.max\(30\)\.default\("Cái"\)/);
+
+  assert.doesNotMatch(invoices, /HĐ điện tử|EInvoiceDraftModal|VietQrSettingsModal/);
+  assert.match(team, /Cấu hình VietQR/);
+  assert.match(team, /PAYMENT_SETTINGS_MANAGE/);
+  assert.match(team, /VietQrSettingsModal/);
+  assert.doesNotMatch(notifications, /EINVOICE_DRAFT|FileClock/);
+  assert.match(notifications, /page: "team"/);
+
+  assert.match(printCss, /invoice-paper-a5 \.invoice-a5-meta \{ font-size: 18px/);
+  assert.match(printCss, /invoice-paper-a4 \.invoice-a5-meta \{ font-size: 14px/);
+  assert.match(invoiceImage, /metaSize: 34[\s\S]*totalNumericSize: 34/);
+  assert.match(invoiceImage, /metaSize: 41[\s\S]*totalNumericSize: 41/);
+  assert.match(invoiceImage, /maxLines: 2/);
+
+  assert.match(profitReport, /> Xem<\/button>/);
+  assert.match(profitReport, /Mặt hàng chưa có giá nhập/);
+  assert.match(reportRoutes, /missingCostItems/);
+  assert.match(reportRoutes, /slice\(0, 500\)/);
+
+  const createdAt = new Date("2026-09-18T02:00:00Z");
+  const result = buildProfitReport([{ code: "HD-001", customerName: "Khách A", total: 80_000, createdAt, items: [
+    { productId: "product-1", productName: "Ống 21", purchasePrice: 0, quantity: 2, subtotal: 80_000 },
+  ] }], new Date("2026-09-19T02:00:00Z"));
+  assert.equal(result.missingCostLines, 1);
+  assert.equal(result.missingCostItems[0].orderId, "HD-001");
+  assert.equal(result.missingCostItems[0].productName, "Ống 21");
 });
 
 test("tab hóa đơn giữ bố cục hai cột từ màn hình máy tính bảng", async () => {

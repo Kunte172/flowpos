@@ -35,7 +35,7 @@ export function AppProvider({ children }) {
       if (can(PERMISSIONS.CUSTOMERS_VIEW)) {
         requests.push(apiFetch("/api/customers")); keys.push("customers");
       }
-      if (can(PERMISSIONS.POS_USE) || can(PERMISSIONS.ORDERS_VIEW)) {
+      if (can(PERMISSIONS.POS_USE) || can(PERMISSIONS.ORDERS_VIEW) || can(PERMISSIONS.PAYMENT_SETTINGS_MANAGE)) {
         requests.push(apiFetch("/api/payment-settings")); keys.push("paymentSettings");
       }
 

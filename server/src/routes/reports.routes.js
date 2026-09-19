@@ -60,10 +60,22 @@ export function buildProfitReport(orders, now = new Date()) {
   const dailyMap = new Map(daily.map((point) => [point.key, point]));
   const monthlyMap = new Map(monthly.map((point) => [point.key, point]));
   let missingCostLines = 0;
+  const missingCostItems = [];
 
   for (const order of orders) {
     const cost = order.items.reduce((sum, item) => {
-      if (item.purchasePrice === 0 && item.subtotal > 0) missingCostLines += 1;
+      if (item.purchasePrice === 0 && item.subtotal > 0) {
+        missingCostLines += 1;
+        missingCostItems.push({
+          orderId: order.code || "",
+          customer: order.customerName || "Khách lẻ",
+          productId: item.productId || "",
+          productName: item.productName || "Sản phẩm chưa xác định",
+          quantity: item.quantity,
+          revenue: item.subtotal,
+          createdAt: order.createdAt,
+        });
+      }
       return sum + item.purchasePrice * item.quantity;
     }, 0);
     const values = { revenue: order.total, cost, profit: order.total - cost };
@@ -86,6 +98,10 @@ export function buildProfitReport(orders, now = new Date()) {
     daily,
     monthly,
     missingCostLines,
+    missingCostItems: missingCostItems
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .slice(0, 500),
+    missingCostTruncated: missingCostItems.length > 500,
   };
 }
 
@@ -103,9 +119,11 @@ router.get("/profit", authenticate, authorizePermission(PERMISSIONS.PROFIT_VIEW)
       createdAt: { gte: start },
     },
     select: {
+      code: true,
+      customerName: true,
       total: true,
       createdAt: true,
-      items: { select: { purchasePrice: true, quantity: true, subtotal: true } },
+      items: { select: { productId: true, productName: true, purchasePrice: true, quantity: true, subtotal: true } },
     },
   });
 

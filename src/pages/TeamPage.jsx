@@ -1,7 +1,10 @@
-import { KeyRound, Loader2, UserPlus, Users, X } from "lucide-react";
+import { KeyRound, Landmark, Loader2, UserPlus, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { PERMISSIONS } from "../auth/permissions";
+import VietQrSettingsModal from "../components/VietQrSettingsModal";
+import { useApp } from "../store/AppContext";
 
 const ROLE_LABELS = {
   OWNER: "Chủ cửa hàng",
@@ -16,12 +19,14 @@ const STAFF_ROLES = ["ADMIN", "MANAGER", "CASHIER", "WAREHOUSE", "ACCOUNTANT"];
 const emptyForm = { fullName: "", email: "", password: "", role: "CASHIER" };
 
 export default function TeamPage() {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, can } = useAuth();
+  const { paymentSettings, updatePaymentSettings } = useApp();
   const [users, setUsers] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
+  const [showVietQr, setShowVietQr] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const assignableRoles = currentUser.role === "OWNER" ? STAFF_ROLES : STAFF_ROLES.filter((role) => role !== "ADMIN");
@@ -96,7 +101,7 @@ export default function TeamPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end"><button type="button" onClick={() => { setError(""); setShowCreate(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-extrabold text-white"><UserPlus size={16} /> Tạo tài khoản</button></div>
+      <div className="flex flex-wrap justify-end gap-2">{can(PERMISSIONS.PAYMENT_SETTINGS_MANAGE) && <button type="button" onClick={() => setShowVietQr(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-xs font-extrabold text-blue-700"><Landmark size={16} /> Cấu hình VietQR</button>}<button type="button" onClick={() => { setError(""); setShowCreate(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-extrabold text-white"><UserPlus size={16} /> Tạo tài khoản</button></div>
       {(message || error) && <div role="status" className={`rounded-xl px-4 py-3 text-sm font-semibold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{error || message}</div>}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -145,6 +150,7 @@ export default function TeamPage() {
       </section>
 
       {showCreate && <div className="fixed inset-0 z-70 grid place-items-center bg-slate-950/50 p-3" role="dialog" aria-modal="true" aria-label="Tạo tài khoản nhân viên"><form onSubmit={createUser} className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl"><div className="flex items-center justify-between"><h2 className="text-lg font-extrabold text-slate-950">Tạo tài khoản</h2><button type="button" onClick={() => !saving && setShowCreate(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Đóng"><X size={20} /></button></div><div className="mt-4 grid gap-3"><input required minLength={2} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="h-11 rounded-xl border border-slate-200 px-3 text-sm" placeholder="Họ và tên" /><input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="h-11 rounded-xl border border-slate-200 px-3 text-sm" placeholder="Email đăng nhập" /><input required type="password" minLength={8} maxLength={72} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="h-11 rounded-xl border border-slate-200 px-3 text-sm" placeholder="Mật khẩu tạm thời" /><select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm">{assignableRoles.map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}</select></div>{error && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}<button disabled={saving} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-60">{saving ? <Loader2 className="animate-spin" size={18} /> : <UserPlus size={18} />} Tạo tài khoản</button></form></div>}
+      {showVietQr && <VietQrSettingsModal settings={paymentSettings} onClose={() => setShowVietQr(false)} onSave={updatePaymentSettings} />}
     </div>
   );
 }

@@ -26,7 +26,7 @@ const legacyProductSchema = z.object({
   saleDiscountPercent: z.coerce.number().min(0).max(100).default(0),
   price: z.coerce.number().int().min(0).max(2_000_000_000),
   stock: z.coerce.number().int().min(0).max(10_000_000).default(0),
-  unit: z.string().trim().min(1).max(30).default("cái"),
+  unit: z.string().trim().min(1).max(30).default("Cái"),
   minStock: z.coerce.number().int().min(0).max(10_000_000).default(0),
 });
 const legacyCustomerSchema = z.object({

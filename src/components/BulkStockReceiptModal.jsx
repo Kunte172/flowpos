@@ -7,7 +7,7 @@ import { searchRelevance } from "../utils/search";
 import SearchField from "./SearchField";
 
 let sequence = 0;
-const blankProduct = { sku: "", name: "", category: "", unit: "cái", supplierName: "", supplierPhone: "", listPrice: "", purchaseDiscountPercent: "", purchasePrice: "", saleDiscountPercent: null, price: "", minStock: "" };
+const blankProduct = { sku: "", name: "", category: "", unit: "Cái", supplierName: "", supplierPhone: "", listPrice: "", purchaseDiscountPercent: "", purchasePrice: "", saleDiscountPercent: null, price: "", minStock: "" };
 
 function createRequestKey() {
   if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();

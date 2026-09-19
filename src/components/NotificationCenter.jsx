@@ -1,4 +1,4 @@
-import { Bell, BellRing, CheckCheck, FileClock, Landmark, PackageX, ReceiptText, RefreshCw, ShoppingBag, TriangleAlert } from "lucide-react";
+import { Bell, BellRing, CheckCheck, Landmark, PackageX, ReceiptText, RefreshCw, ShoppingBag, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
@@ -44,7 +44,6 @@ export default function NotificationCenter({ navigate }) {
     const outOfStock = activeProducts.filter((product) => product.stock === 0);
     const lowStock = activeProducts.filter((product) => product.stock > 0 && product.stock <= product.minStock);
     const pendingOrders = orders.filter((order) => ["Đang xử lý", "Đang giao"].includes(order.status));
-    const eInvoiceDrafts = orders.filter((order) => order.eInvoice?.status === "DRAFT");
     const orderPage = can(PERMISSIONS.ORDERS_VIEW) ? "orders" : "pos";
     const items = saleEvents.map((sale) => ({
       id: `sale:${sale.id}`,
@@ -58,8 +57,7 @@ export default function NotificationCenter({ navigate }) {
     if (outOfStock.length) items.push({ id: `out:${signature(outOfStock)}`, title: `${outOfStock.length} sản phẩm đã hết hàng`, description: "Mở Kho & vật tư để nhập thêm hàng.", page: stockPage, icon: PackageX, tone: "bg-rose-50 text-rose-700" });
     if (lowStock.length) items.push({ id: `low:${signature(lowStock)}`, title: `${lowStock.length} sản phẩm sắp hết`, description: "Tồn kho đã chạm ngưỡng cảnh báo.", page: stockPage, icon: TriangleAlert, tone: "bg-amber-50 text-amber-700" });
     if (pendingOrders.length && can(PERMISSIONS.ORDERS_VIEW)) items.push({ id: `orders:${signature(pendingOrders)}`, title: `${pendingOrders.length} đơn hàng cần theo dõi`, description: "Có đơn đang xử lý hoặc đang giao.", page: "orders", icon: ShoppingBag, tone: "bg-blue-50 text-blue-700" });
-    if (eInvoiceDrafts.length && can(PERMISSIONS.E_INVOICE_MANAGE)) items.push({ id: `einvoice:${signature(eInvoiceDrafts)}`, title: `${eInvoiceDrafts.length} bản nháp hóa đơn điện tử`, description: "Bản nháp chưa được phát hành qua nhà cung cấp.", page: "orders", icon: FileClock, tone: "bg-violet-50 text-violet-700" });
-    if (!paymentSettings.configured && can(PERMISSIONS.PAYMENT_SETTINGS_MANAGE)) items.push({ id: "vietqr:not-configured", title: "Chưa cấu hình VietQR", description: "Cấu hình tài khoản ngân hàng để tạo QR thanh toán.", page: "orders", icon: Landmark, tone: "bg-slate-100 text-slate-700" });
+    if (!paymentSettings.configured && can(PERMISSIONS.PAYMENT_SETTINGS_MANAGE)) items.push({ id: "vietqr:not-configured", title: "Chưa cấu hình VietQR", description: "Cấu hình tài khoản ngân hàng tại Nhân viên & quyền.", page: "team", icon: Landmark, tone: "bg-slate-100 text-slate-700" });
     return items;
   }, [can, orders, paymentSettings.configured, products, saleEvents]);
 

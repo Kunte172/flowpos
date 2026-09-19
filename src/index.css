@@ -95,7 +95,7 @@ button { cursor: pointer; }
 .invoice-paper-a5 .invoice-a5-general-qr img,
 .invoice-paper-a5 .invoice-a5-general-qr svg,
 .invoice-paper-a5 .invoice-a5-general-qr > span { width: 16.5mm; height: 16.5mm; }
-.invoice-paper-a5 .invoice-a5-meta { font-size: 8px; }
+.invoice-paper-a5 .invoice-a5-meta { font-size: 18px; line-height: 1.2; }
 
 .invoice-a5-table { width: 100%; margin-top: 1mm; border-collapse: collapse; table-layout: fixed; }
 .invoice-a5-table th,
@@ -167,7 +167,7 @@ button { cursor: pointer; }
 .invoice-paper-a4 .invoice-a5-general-qr > span { width: 13.5mm; height: 13.5mm; }
 .invoice-paper-a4 .invoice-a5-general-qr > span { font-size: 8px; font-weight: 700; }
 .invoice-paper-a4 .invoice-a5-meta { margin-top: 5mm; padding: 3mm 0; gap: 2mm 12mm; }
-.invoice-paper-a4 .invoice-a5-meta { font-size: 9.75px; }
+.invoice-paper-a4 .invoice-a5-meta { font-size: 14px; line-height: 1.2; }
 .invoice-paper-a4 .invoice-a5-table { margin-top: 2mm; }
 .invoice-paper-a4 .invoice-a5-table th { font-size: 11px; font-weight: 700; }
 .invoice-paper-a4 .invoice-a5-table th,
