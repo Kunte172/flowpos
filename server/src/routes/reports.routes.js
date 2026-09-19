@@ -13,7 +13,7 @@ const customReportSchema = z.object({
   days: z.coerce.number().int().min(1).max(366).default(30),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  status: z.string().trim().max(40).optional().default("ACTIVE"),
+  status: z.enum(["COMPLETED", "RETURNED", "ALL"]).optional().default("COMPLETED"),
   payment: z.string().trim().max(60).optional().default("ALL"),
   customer: z.string().trim().max(160).optional().default(""),
 }).superRefine((value, context) => {
@@ -115,7 +115,7 @@ router.get("/profit", authenticate, authorizePermission(PERMISSIONS.PROFIT_VIEW)
     where: {
       storeId: req.auth.user.storeId,
       isDeleted: false,
-      status: { not: "Đã hủy" },
+      status: "Đã hoàn thành",
       createdAt: { gte: start },
     },
     select: {
@@ -147,9 +147,7 @@ router.get("/custom", authenticate, authorizePermission(PERMISSIONS.REPORTS_VIEW
   }
   const statusFilter = input.status === "ALL"
     ? {}
-    : input.status === "ACTIVE"
-      ? { status: { not: "Đã hủy" } }
-      : { status: input.status };
+    : { status: input.status === "RETURNED" ? "Đã trả hàng" : "Đã hoàn thành" };
 
   const orders = await prisma.order.findMany({
     where: {
@@ -166,13 +164,14 @@ router.get("/custom", authenticate, authorizePermission(PERMISSIONS.REPORTS_VIEW
   });
 
   const includeProfit = roleHasPermission(req.auth.user.role, PERMISSIONS.PROFIT_VIEW);
-  const activeOrders = orders.filter((order) => order.status !== "Đã hủy");
-  const revenue = activeOrders.reduce((sum, order) => sum + order.total, 0);
+  const completedOrders = orders.filter((order) => order.status === "Đã hoàn thành");
+  const returnedOrders = orders.filter((order) => order.status === "Đã trả hàng");
+  const revenue = completedOrders.reduce((sum, order) => sum + order.total, 0);
   const cost = includeProfit
-    ? activeOrders.reduce((sum, order) => sum + order.items.reduce((lineSum, item) => lineSum + item.purchasePrice * item.quantity, 0), 0)
+    ? completedOrders.reduce((sum, order) => sum + order.items.reduce((lineSum, item) => lineSum + item.purchasePrice * item.quantity, 0), 0)
     : null;
   const products = new Map();
-  for (const order of activeOrders) {
+  for (const order of completedOrders) {
     for (const item of order.items) {
       const current = products.get(item.productId) || { productId: item.productId, name: item.productName, quantity: 0, revenue: 0 };
       current.quantity += item.quantity;
@@ -189,9 +188,11 @@ router.get("/custom", authenticate, authorizePermission(PERMISSIONS.REPORTS_VIEW
       truncated: orders.length === 10_000,
       summary: {
         orders: orders.length,
-        activeOrders: activeOrders.length,
+        completedOrders: completedOrders.length,
+        returnedOrders: returnedOrders.length,
+        returnedAmount: returnedOrders.reduce((sum, order) => sum + order.total, 0),
         revenue,
-        average: activeOrders.length ? Math.round(revenue / activeOrders.length) : 0,
+        average: completedOrders.length ? Math.round(revenue / completedOrders.length) : 0,
         ...(includeProfit ? { cost, profit: revenue - cost } : {}),
       },
       topProducts: [...products.values()].sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue).slice(0, 20),

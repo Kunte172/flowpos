@@ -77,6 +77,10 @@ function legacyCreatedAt(value) {
   return Number.isNaN(date.getTime()) ? new Date() : date;
 }
 
+function normalizeLegacyOrderStatus(status) {
+  return ["Đã hủy", "Đã trả hàng"].includes(status) ? "Đã trả hàng" : "Đã hoàn thành";
+}
+
 router.post("/seed", authenticate, authorizePermission(PERMISSIONS.USERS_MANAGE), asyncHandler(async (req, res) => {
   await bootstrapStore(req.auth.user.storeId, prisma);
   res.status(204).send();
@@ -216,7 +220,7 @@ router.post("/import-local-storage", authenticate, authorizePermission(PERMISSIO
           total: item.total,
           channel: item.channel || "Dữ liệu cũ",
           payment: item.payment || "Dữ liệu cũ",
-          status: item.status || "Đã thanh toán",
+          status: normalizeLegacyOrderStatus(item.status),
           createdById: req.auth.user.id,
           createdAt: legacyCreatedAt(item.createdAt),
           ...(orderItems.length ? { items: { create: orderItems } } : {}),

@@ -155,7 +155,7 @@ test("API hóa đơn không làm lộ requestKey nội bộ", () => {
     total: 10_000,
     channel: "Tại quầy",
     payment: "Tiền mặt",
-    status: "Đã thanh toán",
+    status: "Đã hoàn thành",
     createdAt: new Date("2026-08-15T00:00:00Z"),
     items: [{ productId: "product-1", productName: "Ống nước", unit: "cây", purchasePrice: 5_000, price: 8_000, quantity: 2, subtotal: 16_000 }],
   });
@@ -165,7 +165,7 @@ test("API hóa đơn không làm lộ requestKey nội bộ", () => {
 });
 
 test("migration nâng cấp tính năng là mới nhất và tương thích dữ liệu cũ", async () => {
-  assert.equal(LATEST_MIGRATION, "20260912000000_v212_bank_name");
+  assert.equal(LATEST_MIGRATION, "20260919000000_v214_order_returns");
   const schema = await readFile(new URL("../prisma/schema.prisma", import.meta.url), "utf8");
   const hardeningMigration = await readFile(new URL("../prisma/migrations/20260815040000_cloud_hardening/migration.sql", import.meta.url), "utf8");
   const operationsMigration = await readFile(new URL("../prisma/migrations/20260815050000_operations_upgrade/migration.sql", import.meta.url), "utf8");
@@ -175,6 +175,7 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   const a5Migration = await readFile(new URL("../prisma/migrations/20260831000000_a5_invoice_unit/migration.sql", import.meta.url), "utf8");
   const itemDiscountMigration = await readFile(new URL("../prisma/migrations/20260901000000_item_discounts/migration.sql", import.meta.url), "utf8");
   const v212Migration = await readFile(new URL("../prisma/migrations/20260912000000_v212_bank_name/migration.sql", import.meta.url), "utf8");
+  const v214Migration = await readFile(new URL("../prisma/migrations/20260919000000_v214_order_returns/migration.sql", import.meta.url), "utf8");
   assert.doesNotMatch(schema, /model Branch|branchId/);
   assert.match(schema, /model StockReceipt/);
   assert.match(schema, /model AuditLog/);
@@ -195,6 +196,9 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   assert.match(itemDiscountMigration, /SET "grossSubtotal" = "subtotal"/);
   assert.match(schema, /vietQrBankName\s+String\?/);
   assert.match(v212Migration, /ADD COLUMN "vietQrBankName" TEXT/);
+  assert.match(schema, /status\s+String\s+@default\("Đã hoàn thành"\)/);
+  assert.match(v214Migration, /WHEN "status" IN \('Đã hủy', 'Đã trả hàng'\) THEN 'Đã trả hàng'/);
+  assert.match(v214Migration, /CHECK \("status" IN \('Đã hoàn thành', 'Đã trả hàng'\)\)/);
 });
 
 test("POS có bước kiểm tra chiết khấu trước khi xác nhận thanh toán", async () => {
@@ -402,14 +406,13 @@ test("v2 tinh giản giao diện và thông báo đã đọc tự biến mất",
   assert.match(notifications, /dismissAll/);
 });
 
-test("xóa hóa đơn là xóa mềm và có thể hoàn tác từ nhật ký", async () => {
+test("xóa hóa đơn là xóa vĩnh viễn, không hoàn kho và không thể hoàn tác", async () => {
   const orderRoutes = await readFile(new URL("../src/routes/orders.routes.js", import.meta.url), "utf8");
   const auditRoutes = await readFile(new URL("../src/routes/audit-logs.routes.js", import.meta.url), "utf8");
-  assert.match(orderRoutes, /data: \{ isDeleted: true \}/);
-  assert.doesNotMatch(orderRoutes, /tx\.order\.delete/);
-  assert.match(auditRoutes, /ORDER_DELETE: \{ entityType: "Order", restoreAction: "ORDER_RESTORE" \}/);
-  assert.match(auditRoutes, /data: \{ isDeleted: false \}/);
-  assert.match(auditRoutes, /Không đủ tồn kho để khôi phục hóa đơn/);
+  assert.match(orderRoutes, /tx\.order\.delete\(\{ where: \{ id: current\.id \} \}\)/);
+  assert.match(orderRoutes, /stockRestored: false, permanent: true/);
+  assert.doesNotMatch(orderRoutes, /data: \{ isDeleted: true \}/);
+  assert.doesNotMatch(auditRoutes, /ORDER_DELETE: \{ entityType: "Order", restoreAction: "ORDER_RESTORE" \}/);
 });
 
 test("bán hàng thành công được lưu ở chuông và gửi thông báo thiết bị khi đã cho phép", async () => {
@@ -466,7 +469,7 @@ test("kho dùng card trên điện thoại và ẩn nhà phân phối khỏi lu�
   assert.doesNotMatch(productDetails, /> Nhà phân phối/);
 });
 
-test("v2.13.1 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
+test("v2.14.0 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
   const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
   const reports = await readFile(new URL("../../src/pages/ReportsPage.jsx", import.meta.url), "utf8");
   const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
@@ -484,7 +487,7 @@ test("v2.13.1 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao"
   assert.doesNotMatch(excelTools, /Nhà phân phối|Điện thoại NPP/);
   assert.doesNotMatch(dashboard, /So với tuần trước|Mục tiêu tháng này|Cần nhập thêm hàng|Tổng số nhân viên/);
   assert.doesNotMatch(dashboard, /Hết hàng được ưu tiên/);
-  assert.match(sidebar, /v2\.13\.1/);
+  assert.match(sidebar, /v2\.14\.0/);
   assert.doesNotMatch(sidebar, /TABLET POS/);
   assert.doesNotMatch(printDialog, /FlowPOS sẽ căn đúng bố cục|Bố cục nhỏ gọn/);
   assert.match(printDialog, /printMessage/);
@@ -538,6 +541,39 @@ test("v2.13 cập nhật Excel, VietQR, hóa đơn và chi tiết thiếu giá n
   assert.equal(result.missingCostLines, 1);
   assert.equal(result.missingCostItems[0].orderId, "HD-001");
   assert.equal(result.missingCostItems[0].productName, "Ống 21");
+});
+
+test("v2.14 chỉ dùng hoàn thành/trả hàng và đồng bộ kho, doanh thu", async () => {
+  const orderRoutes = await readFile(new URL("../src/routes/orders.routes.js", import.meta.url), "utf8");
+  const reportRoutes = await readFile(new URL("../src/routes/reports.routes.js", import.meta.url), "utf8");
+  const dashboardRoutes = await readFile(new URL("../src/routes/dashboard.routes.js", import.meta.url), "utf8");
+  const setupRoutes = await readFile(new URL("../src/routes/setup.routes.js", import.meta.url), "utf8");
+  const invoicePage = await readFile(new URL("../../src/pages/InvoicesPage.jsx", import.meta.url), "utf8");
+  const reportBuilder = await readFile(new URL("../../src/components/CustomReportBuilder.jsx", import.meta.url), "utf8");
+  const auditPanel = await readFile(new URL("../../src/components/AuditLogPanel.jsx", import.meta.url), "utf8");
+  const notifications = await readFile(new URL("../../src/components/NotificationCenter.jsx", import.meta.url), "utf8");
+
+  assert.match(orderRoutes, /const statuses = \["Đã hoàn thành", "Đã trả hàng"\]/);
+  assert.match(orderRoutes, /status: "Đã hoàn thành"/);
+  assert.match(orderRoutes, /const returning = status === "Đã trả hàng"/);
+  assert.match(orderRoutes, /stock: \{ increment: item\.quantity \}/);
+  assert.match(orderRoutes, /stock: \{ decrement: item\.quantity \}/);
+  assert.match(orderRoutes, /totalSpent: Math\.max\(0, customer\.totalSpent - current\.total\)/);
+  assert.match(orderRoutes, /revenueAdjusted: true/);
+  assert.doesNotMatch(orderRoutes, /const statuses = \[[^\]]*Đang giao/);
+
+  assert.match(invoicePage, /useState\("Đã hoàn thành"\)/);
+  assert.match(invoicePage, /Xác nhận trả hàng cho hóa đơn/);
+  assert.match(invoicePage, /Hàng hóa KHÔNG được cộng lại kho/);
+  assert.match(invoicePage, /Thao tác này không thể hoàn tác/);
+  assert.match(reportRoutes, /status: "Đã hoàn thành"/);
+  assert.match(reportRoutes, /returnedAmount/);
+  assert.match(dashboardRoutes, /status: "Đã hoàn thành"/);
+  assert.match(reportBuilder, /\["COMPLETED", "Đã hoàn thành"\]/);
+  assert.match(reportBuilder, /\["RETURNED", "Đã trả hàng"\]/);
+  assert.match(setupRoutes, /normalizeLegacyOrderStatus/);
+  assert.match(auditPanel, /Hóa đơn đã xóa bị loại vĩnh viễn và không thể hoàn tác/);
+  assert.doesNotMatch(notifications, /Đang giao|đơn hàng cần theo dõi/);
 });
 
 test("tab hóa đơn giữ bố cục hai cột từ màn hình máy tính bảng", async () => {

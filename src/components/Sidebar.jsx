@@ -50,7 +50,7 @@ export default function Sidebar({ active, onChange, open, onClose, lowStock }) {
         <div className="flex items-center justify-between px-2 py-2">
           <div className="flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/20"><Zap size={20} fill="currentColor" /></span>
-            <div className="flex min-w-0 items-center gap-2"><strong className="text-lg text-slate-950">FlowPOS</strong><span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-extrabold text-emerald-700">v2.13.1</span></div>
+            <div className="flex min-w-0 items-center gap-2"><strong className="text-lg text-slate-950">FlowPOS</strong><span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-extrabold text-emerald-700">v2.14.0</span></div>
           </div>
           <button aria-label="Đóng menu" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" onClick={onClose}><X size={20} /></button>
         </div>

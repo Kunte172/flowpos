@@ -14,7 +14,7 @@ import { searchRelevance } from "../utils/search.js";
 import { writeAudit } from "../services/audit.service.js";
 
 const router = Router();
-const statuses = ["Đang xử lý", "Đang giao", "Đã thanh toán", "Đã hủy"];
+const statuses = ["Đã hoàn thành", "Đã trả hàng"];
 const checkoutSchema = z.object({
   requestKey: z.string().trim().min(16).max(100),
   customerId: z.string().trim().min(1).optional().nullable(),
@@ -137,7 +137,7 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
         total,
         channel: input.channel,
         payment: input.payment,
-        status: "Đã thanh toán",
+        status: "Đã hoàn thành",
         createdById: req.auth.user.id,
         items: {
           create: lines.map((line) => ({
@@ -173,41 +173,46 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
 
 router.patch("/:code/status", authorizePermission(PERMISSIONS.ORDERS_UPDATE), asyncHandler(async (req, res) => {
   const { status } = z.object({ status: z.enum(statuses) }).parse(req.body);
-  const current = await prisma.order.findFirst({
-    where: { code: req.params.code, storeId: req.auth.user.storeId, isDeleted: false },
-    include: { items: true },
-  });
-  if (!current) throw new HttpError(404, "Không tìm thấy đơn hàng.");
-  if (current.status === status) return res.json({ order: publicOrder(current) });
-
   const order = await prisma.$transaction(async (tx) => {
-    const canceling = status === "Đã hủy" && current.status !== "Đã hủy";
-    const restoring = current.status === "Đã hủy" && status !== "Đã hủy";
+    const current = await tx.order.findFirst({
+      where: { code: req.params.code, storeId: req.auth.user.storeId, isDeleted: false },
+      include: { items: true },
+    });
+    if (!current) throw new HttpError(404, "Không tìm thấy hóa đơn.");
+    if (current.status === status) return current;
 
-    if (canceling) {
+    const returning = status === "Đã trả hàng";
+    if (returning) {
       for (const item of current.items) {
-        await tx.product.update({ where: { id: item.productId }, data: { stock: { increment: item.quantity } } });
+        const result = await tx.product.updateMany({
+          where: { id: item.productId, storeId: req.auth.user.storeId },
+          data: { stock: { increment: item.quantity } },
+        });
+        if (result.count !== 1) throw new HttpError(409, `Không tìm thấy sản phẩm ${item.productName} để hoàn trả tồn kho.`);
       }
-    }
-    if (restoring) {
+    } else {
       for (const item of current.items) {
         const result = await tx.product.updateMany({
           where: { id: item.productId, storeId: req.auth.user.storeId, stock: { gte: item.quantity } },
           data: { stock: { decrement: item.quantity } },
         });
-        if (result.count !== 1) throw new HttpError(409, `Không đủ tồn kho để khôi phục đơn ${current.code}.`);
+        if (result.count !== 1) throw new HttpError(409, `Không đủ tồn kho để chuyển lại hóa đơn ${current.code} sang đã hoàn thành.`);
       }
     }
 
-    const factor = canceling ? -1 : restoring ? 1 : 0;
-    if (factor !== 0 && current.customerId) {
-      await tx.customer.update({
-        where: { id: current.customerId },
-        data: { totalSpent: { increment: current.total * factor }, orderCount: { increment: factor } },
-      });
+    if (current.customerId) {
+      const customer = await tx.customer.findUnique({ where: { id: current.customerId } });
+      if (customer) {
+        await tx.customer.update({
+          where: { id: customer.id },
+          data: returning
+            ? { totalSpent: Math.max(0, customer.totalSpent - current.total), orderCount: Math.max(0, customer.orderCount - 1) }
+            : { totalSpent: { increment: current.total }, orderCount: { increment: 1 } },
+        });
+      }
     }
     const updatedOrder = await tx.order.update({ where: { id: current.id }, data: { status }, include: { items: true } });
-    await writeAudit(tx, { user: req.auth.user, action: "ORDER_STATUS_UPDATE", entityType: "Order", entityId: current.code, details: { from: current.status, to: status } });
+    await writeAudit(tx, { user: req.auth.user, action: "ORDER_STATUS_UPDATE", entityType: "Order", entityId: current.code, details: { from: current.status, to: status, stockAdjusted: true, revenueAdjusted: true } });
     return updatedOrder;
   }, { isolationLevel: "Serializable" });
 
@@ -218,7 +223,7 @@ router.patch("/:code/e-invoice-draft", authorizePermission(PERMISSIONS.E_INVOICE
   const input = eInvoiceDraftSchema.parse(req.body);
   const current = await prisma.order.findFirst({ where: { code: req.params.code, storeId: req.auth.user.storeId, isDeleted: false }, include: { items: true } });
   if (!current) throw new HttpError(404, "Không tìm thấy hóa đơn.");
-  if (current.status === "Đã hủy") throw new HttpError(409, "Không thể tạo dữ liệu hóa đơn điện tử cho đơn đã hủy.");
+  if (current.status === "Đã trả hàng") throw new HttpError(409, "Không thể tạo dữ liệu hóa đơn điện tử cho đơn đã trả hàng.");
   const order = await prisma.order.update({
     where: { id: current.id },
     data: {
@@ -258,23 +263,14 @@ router.get("/:code/e-invoice-payload", authorizePermission(PERMISSIONS.E_INVOICE
 }));
 
 router.delete("/:code", authorizePermission(PERMISSIONS.ORDERS_DELETE), asyncHandler(async (req, res) => {
-  const current = await prisma.order.findFirst({
-    where: { code: req.params.code, storeId: req.auth.user.storeId, isDeleted: false },
-    include: { items: true },
-  });
-  if (!current) throw new HttpError(404, "Không tìm thấy hóa đơn.");
-
   await prisma.$transaction(async (tx) => {
-    if (current.status !== "Đã hủy") {
-      for (const item of current.items) {
-        await tx.product.update({
-          where: { id: item.productId },
-          data: { stock: { increment: item.quantity } },
-        });
-      }
-    }
+    const current = await tx.order.findFirst({
+      where: { code: req.params.code, storeId: req.auth.user.storeId, isDeleted: false },
+      include: { items: true },
+    });
+    if (!current) throw new HttpError(404, "Không tìm thấy hóa đơn.");
 
-    if (current.customerId && current.status !== "Đã hủy") {
+    if (current.customerId && current.status === "Đã hoàn thành") {
       const customer = await tx.customer.findUnique({ where: { id: current.customerId } });
       if (customer) {
         await tx.customer.update({
@@ -287,8 +283,8 @@ router.delete("/:code", authorizePermission(PERMISSIONS.ORDERS_DELETE), asyncHan
       }
     }
 
-    await tx.order.update({ where: { id: current.id }, data: { isDeleted: true } });
-    await writeAudit(tx, { user: req.auth.user, action: "ORDER_DELETE", entityType: "Order", entityId: current.code, details: { customer: current.customerName, total: current.total, status: current.status } });
+    await tx.order.delete({ where: { id: current.id } });
+    await writeAudit(tx, { user: req.auth.user, action: "ORDER_DELETE", entityType: "Order", entityId: current.code, details: { customer: current.customerName, total: current.total, status: current.status, items: current.items.length, stockRestored: false, permanent: true } });
   }, { isolationLevel: "Serializable" });
 
   res.status(204).send();
