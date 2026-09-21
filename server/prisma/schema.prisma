@@ -98,9 +98,11 @@ model Product {
   purchasePrice Int      @default(0)
   saleDiscountPercent Float @default(0)
   price     Int
-  stock     Int         @default(0)
+  stock     Decimal     @default(0) @db.Decimal(18, 6)
   unit      String
-  minStock  Int         @default(0)
+  secondaryUnit String?
+  conversionFactor Decimal? @db.Decimal(18, 6)
+  minStock  Decimal     @default(0) @db.Decimal(18, 6)
   isActive  Boolean     @default(true)
   isForSale Boolean     @default(true)
   orderItems OrderItem[]
@@ -182,9 +184,11 @@ model OrderItem {
   product     Product @relation(fields: [productId], references: [id], onDelete: Restrict)
   productName String
   unit        String  @default("")
+  conversionFactor Decimal @default(1) @db.Decimal(18, 6)
   purchasePrice Int   @default(0)
   price       Int
-  quantity    Int
+  quantity    Decimal @db.Decimal(18, 3)
+  baseQuantity Decimal @default(0) @db.Decimal(18, 6)
   grossSubtotal Int    @default(0)
   discountType DiscountType @default(NONE)
   discountValue Int    @default(0)
@@ -202,7 +206,7 @@ model StockMovement {
   productId     String
   product       Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
   type          StockMovementType
-  quantity      Int
+  quantity      Decimal           @db.Decimal(18, 6)
   unitPrice     Int               @default(0)
   supplierName  String?
   supplierPhone String?

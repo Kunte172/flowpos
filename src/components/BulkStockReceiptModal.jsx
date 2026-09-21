@@ -5,9 +5,10 @@ import { calculateProductPricing } from "../utils/pricing";
 import { buildInventorySuggestions } from "../utils/inventorySuggestions";
 import { searchRelevance } from "../utils/search";
 import SearchField from "./SearchField";
+import { formatQuantity, roundQuantity } from "../utils/units";
 
 let sequence = 0;
-const blankProduct = { sku: "", name: "", category: "", unit: "Cái", supplierName: "", supplierPhone: "", listPrice: "", purchaseDiscountPercent: "", purchasePrice: "", saleDiscountPercent: null, price: "", minStock: "" };
+const blankProduct = { sku: "", name: "", category: "", unit: "Cái", secondaryUnit: "", conversionFactor: "", supplierName: "", supplierPhone: "", listPrice: "", purchaseDiscountPercent: "", purchasePrice: "", saleDiscountPercent: null, price: "", minStock: "" };
 
 function createRequestKey() {
   if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
@@ -27,6 +28,8 @@ function lineFromProduct(product) {
     name: product.name,
     category: product.category,
     unit: product.unit,
+    secondaryUnit: product.secondaryUnit || "",
+    conversionFactor: product.conversionFactor || "",
     supplierName: product.supplierName === "Chưa cập nhật" ? "" : product.supplierName || "",
     supplierPhone: product.supplierPhone || "",
     listPrice: product.listPrice || "",
@@ -54,7 +57,7 @@ const StockProductGrid = memo(function StockProductGrid({ products, onAdd }) {
   const [visibleCount, setVisibleCount] = useState(40);
   useEffect(() => { setVisibleCount(40); }, [products]);
   const visibleProducts = products.slice(0, visibleCount);
-  return <><div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{visibleProducts.map((product) => <button type="button" key={product.id} onClick={() => onAdd(product)} className="flex min-h-40 min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition active:scale-[.98] hover:border-emerald-300 hover:shadow-md"><div className="flex w-full items-start justify-between gap-2"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><Boxes size={20} /></span><span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[13px] font-bold text-slate-600">Tồn {product.stock}</span></div><p className="mt-3 line-clamp-2 min-h-12 break-words text-base font-extrabold leading-6">{product.name}</p><p className="mt-1 truncate text-sm text-slate-500">{product.sku}</p><div className="mt-auto pt-2 text-right"><span className="text-[13px] text-slate-500">Giá nhập</span><strong className="block truncate text-lg text-slate-900">{money(product.purchasePrice)}</strong></div></button>)}</div>{visibleCount < products.length && <button type="button" onClick={() => setVisibleCount((count) => count + 40)} className="mx-auto mt-4 block rounded-xl border border-emerald-200 bg-white px-5 py-3 text-lg font-extrabold text-emerald-700">Xem thêm {Math.min(40, products.length - visibleCount)} sản phẩm</button>}</>;
+  return <><div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{visibleProducts.map((product) => <button type="button" key={product.id} onClick={() => onAdd(product)} className="flex min-h-40 min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition active:scale-[.98] hover:border-emerald-300 hover:shadow-md"><div className="flex w-full items-start justify-between gap-2"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><Boxes size={20} /></span><span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[13px] font-bold text-slate-600">Tồn {formatQuantity(product.stock)}</span></div><p className="mt-3 line-clamp-2 min-h-12 break-words text-base font-extrabold leading-6">{product.name}</p><p className="mt-1 truncate text-sm text-slate-500">{product.sku} · {product.unit}</p><div className="mt-auto pt-2 text-right"><span className="text-[13px] text-slate-500">Giá nhập</span><strong className="block truncate text-lg text-slate-900">{money(product.purchasePrice)}</strong></div></button>)}</div>{visibleCount < products.length && <button type="button" onClick={() => setVisibleCount((count) => count + 40)} className="mx-auto mt-4 block rounded-xl border border-emerald-200 bg-white px-5 py-3 text-lg font-extrabold text-emerald-700">Xem thêm {Math.min(40, products.length - visibleCount)} sản phẩm</button>}</>;
 });
 
 function ReceiptPanel({ mobileView, lines, expandedRows, note, saving, onNoteChange, onUpdate, onToggle, onRemove, onSubmit }) {
@@ -86,9 +89,9 @@ function ReceiptPanel({ mobileView, lines, expandedRows, note, saving, onNoteCha
                   <p className="mt-0.5 text-base font-extrabold text-slate-800">{money(calculated.purchasePrice)} / <span className="text-blue-700">{money(calculated.price)}</span></p>
                 </div>
                 <div className="flex shrink-0 items-center rounded-xl border border-slate-200 bg-white">
-                  <button type="button" onClick={() => onUpdate(line.rowId, "quantity", Math.max(1, Number(line.quantity) - 1))} className="p-2.5" aria-label="Giảm số lượng"><Minus size={14} /></button>
-                  <input aria-label={`Số lượng ${line.name}`} type="number" min="1" max="1000000" value={line.quantity} onChange={(event) => onUpdate(line.rowId, "quantity", event.target.value)} className="w-16 border-x border-slate-200 py-2.5 text-center text-lg font-extrabold" />
-                  <button type="button" onClick={() => onUpdate(line.rowId, "quantity", Number(line.quantity) + 1)} className="p-2.5" aria-label="Tăng số lượng"><Plus size={14} /></button>
+                  <button type="button" onClick={() => onUpdate(line.rowId, "quantity", Math.max(0.001, roundQuantity(Number(line.quantity) - 1)))} className="p-2.5" aria-label="Giảm số lượng"><Minus size={14} /></button>
+                  <input aria-label={`Số lượng ${line.name}`} title={`Nhập theo đơn vị chính: ${line.unit}`} type="number" inputMode="decimal" min="0.001" step="0.001" max="1000000" value={line.quantity} onChange={(event) => onUpdate(line.rowId, "quantity", event.target.value)} className="w-20 border-x border-slate-200 py-2.5 text-center text-lg font-extrabold" />
+                  <button type="button" onClick={() => onUpdate(line.rowId, "quantity", roundQuantity(Number(line.quantity) + 1))} className="p-2.5" aria-label="Tăng số lượng"><Plus size={14} /></button>
                 </div>
               </div>
 
@@ -103,7 +106,7 @@ function ReceiptPanel({ mobileView, lines, expandedRows, note, saving, onNoteCha
                 <label className="text-sm font-bold text-slate-600">CK bán %<input disabled={!usesSaleDiscount} type="number" min="0" max="100" step="0.01" value={line.saleDiscountPercent ?? ""} onChange={(event) => onUpdate(line.rowId, "saleDiscountPercent", event.target.value)} className="mt-1 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-lg disabled:bg-slate-100" placeholder="0" /></label>
                 <label className="text-sm font-bold text-slate-600">Giá nhập<input readOnly={usesList} type="number" min="0" value={usesList ? calculated.purchasePrice : line.purchasePrice} onChange={(event) => onUpdate(line.rowId, "purchasePrice", event.target.value)} className="mt-1 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-lg read-only:bg-emerald-50" placeholder="0" /></label>
                 <label className="text-sm font-bold text-slate-600">Giá bán<input readOnly={usesSaleDiscount} type="number" min="0" value={usesSaleDiscount ? calculated.price : line.price} onChange={(event) => onUpdate(line.rowId, "price", event.target.value)} className="mt-1 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-lg read-only:bg-blue-50" placeholder="0" /></label>
-                {!line.productId && <label className="col-span-2 text-sm font-bold text-slate-600">Tồn tối thiểu<input type="number" min="0" value={line.minStock} onChange={(event) => onUpdate(line.rowId, "minStock", event.target.value)} className="mt-1 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-lg" /></label>}
+                {!line.productId && <><label className="col-span-2 text-sm font-bold text-slate-600">Tồn tối thiểu ({line.unit})<input type="number" min="0" step="0.001" value={line.minStock} onChange={(event) => onUpdate(line.rowId, "minStock", event.target.value)} className="mt-1 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-lg" /></label><label className="text-sm font-bold text-slate-600">Đơn vị bán quy đổi<input value={line.secondaryUnit} onChange={(event) => onUpdate(line.rowId, "secondaryUnit", event.target.value)} className="mt-1 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-lg" placeholder="Ví dụ: Mét" /></label><label className="text-sm font-bold text-slate-600">Hệ số quy đổi<input disabled={!line.secondaryUnit} required={Boolean(line.secondaryUnit)} type="number" min="0.001" step="0.001" value={line.conversionFactor} onChange={(event) => onUpdate(line.rowId, "conversionFactor", event.target.value)} className="mt-1 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-lg disabled:bg-slate-100" placeholder={`1 ${line.unit} = ?`} /></label></>}
               </div>}
             </article>
           );
@@ -141,7 +144,7 @@ export default function BulkStockReceiptModal({ products, onClose, onSave }) {
   const filtered = useMemo(() => {
     if (!deferredQuery.trim()) return products;
     return products
-      .map((product) => ({ product, score: searchRelevance({ primary: product.name, code: product.sku, fields: [product.category, product.unit] }, deferredQuery) }))
+      .map((product) => ({ product, score: searchRelevance({ primary: product.name, code: product.sku, fields: [product.category, product.unit, product.secondaryUnit] }, deferredQuery) }))
       .filter(({ score }) => score >= 0)
       .sort((a, b) => b.score - a.score || a.product.name.localeCompare(b.product.name, "vi", { numeric: true, sensitivity: "base" }))
       .map(({ product }) => product);
@@ -149,7 +152,7 @@ export default function BulkStockReceiptModal({ products, onClose, onSave }) {
 
   const addExisting = useCallback((product) => setLines((current) => {
     const found = current.find((line) => line.productId === product.id);
-    return found ? current.map((line) => line.rowId === found.rowId ? { ...line, quantity: Number(line.quantity) + 1 } : line) : [...current, lineFromProduct(product)];
+    return found ? current.map((line) => line.rowId === found.rowId ? { ...line, quantity: roundQuantity(Number(line.quantity) + 1) } : line) : [...current, lineFromProduct(product)];
   }), []);
 
   const addNew = () => {
@@ -190,6 +193,8 @@ export default function BulkStockReceiptModal({ products, onClose, onSave }) {
             name: line.name.trim(),
             category: line.category.trim(),
             unit: line.unit.trim(),
+            secondaryUnit: line.secondaryUnit.trim() || null,
+            conversionFactor: line.secondaryUnit.trim() ? Number(line.conversionFactor) : null,
             supplierName: line.supplierName.trim(),
             supplierPhone: line.supplierPhone.trim(),
             listPrice: Number(line.listPrice) > 0 ? Number(line.listPrice) : null,
@@ -197,8 +202,8 @@ export default function BulkStockReceiptModal({ products, onClose, onSave }) {
             purchasePrice: calculated.purchasePrice,
             saleDiscountPercent: Number(line.listPrice) > 0 && line.saleDiscountPercent !== null ? Number(line.saleDiscountPercent) : null,
             price: calculated.price,
-            minStock: Number(line.minStock),
-            quantity: Number(line.quantity),
+            minStock: roundQuantity(line.minStock || 0, 6),
+            quantity: roundQuantity(line.quantity, 6),
           };
         }),
       });

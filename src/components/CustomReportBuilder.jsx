@@ -54,6 +54,7 @@ async function exportReport(report) {
     "Mã hóa đơn": order.code,
     "Sản phẩm": item.name,
     "Số lượng": item.quantity,
+    "Đơn vị": item.unit || "",
     "Đơn giá": item.price,
     "Tiền hàng": item.grossSubtotal,
     "Loại chiết khấu": item.discountType,

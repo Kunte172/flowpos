@@ -17,6 +17,8 @@ const { matchesSearchTokens, normalizeSearch, normalizeProductCode, searchReleva
 const { fillMissingProductSkus, nextProductSku } = await import("../src/utils/product-sku.js");
 const { buildProfitReport } = await import("../src/routes/reports.routes.js");
 const { buildInventoryVelocity } = await import("../src/utils/inventory-velocity.js");
+const { resolveSaleUnit } = await import("../src/utils/units.js");
+const { createCartLine, switchCartLineUnit } = await import("../../src/utils/units.js");
 
 test("tự cấp mã SP và giữ nguyên mã sản phẩm người dùng nhập", async () => {
   assert.equal(nextProductSku([]), "SP000001");
@@ -166,7 +168,7 @@ test("API hóa đơn không làm lộ requestKey nội bộ", () => {
 });
 
 test("migration nâng cấp tính năng là mới nhất và tương thích dữ liệu cũ", async () => {
-  assert.equal(LATEST_MIGRATION, "20260919000000_v214_order_returns");
+  assert.equal(LATEST_MIGRATION, "20260921000000_v300_multi_unit_decimal");
   const schema = await readFile(new URL("../prisma/schema.prisma", import.meta.url), "utf8");
   const hardeningMigration = await readFile(new URL("../prisma/migrations/20260815040000_cloud_hardening/migration.sql", import.meta.url), "utf8");
   const operationsMigration = await readFile(new URL("../prisma/migrations/20260815050000_operations_upgrade/migration.sql", import.meta.url), "utf8");
@@ -177,6 +179,7 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   const itemDiscountMigration = await readFile(new URL("../prisma/migrations/20260901000000_item_discounts/migration.sql", import.meta.url), "utf8");
   const v212Migration = await readFile(new URL("../prisma/migrations/20260912000000_v212_bank_name/migration.sql", import.meta.url), "utf8");
   const v214Migration = await readFile(new URL("../prisma/migrations/20260919000000_v214_order_returns/migration.sql", import.meta.url), "utf8");
+  const v300Migration = await readFile(new URL("../prisma/migrations/20260921000000_v300_multi_unit_decimal/migration.sql", import.meta.url), "utf8");
   assert.doesNotMatch(schema, /model Branch|branchId/);
   assert.match(schema, /model StockReceipt/);
   assert.match(schema, /model AuditLog/);
@@ -200,6 +203,49 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   assert.match(schema, /status\s+String\s+@default\("Đã hoàn thành"\)/);
   assert.match(v214Migration, /WHEN "status" IN \('Đã hủy', 'Đã trả hàng'\) THEN 'Đã trả hàng'/);
   assert.match(v214Migration, /CHECK \("status" IN \('Đã hoàn thành', 'Đã trả hàng'\)\)/);
+  assert.match(schema, /stock\s+Decimal\s+@default\(0\)\s+@db\.Decimal\(18, 6\)/);
+  assert.match(schema, /secondaryUnit\s+String\?/);
+  assert.match(schema, /conversionFactor\s+Decimal\?/);
+  assert.match(schema, /baseQuantity\s+Decimal\s+@default\(0\)/);
+  assert.match(v300Migration, /ALTER COLUMN "stock" TYPE DECIMAL\(18,6\)/);
+  assert.match(v300Migration, /SET "baseQuantity" = "quantity"/);
+  assert.match(v300Migration, /CREATE TRIGGER "OrderItem_fill_base_quantity"/);
+});
+
+test("v3.0 quy đổi đúng đơn vị bán và số lượng thập phân", () => {
+  const product = {
+    id: "pipe-1",
+    name: "Ống 90 C1",
+    unit: "Cây",
+    secondaryUnit: "Mét",
+    conversionFactor: 4,
+    stock: 2,
+    price: 40_000,
+    listPrice: 48_000,
+    purchasePrice: 28_000,
+  };
+
+  assert.deepEqual(resolveSaleUnit(product, "Mét", 4.5), {
+    unit: "Mét",
+    quantity: 4.5,
+    baseQuantity: 1.125,
+    conversionFactor: 4,
+    availableQuantity: 8,
+    price: 10_000,
+    listPrice: 12_000,
+    purchasePrice: 7_000,
+  });
+  assert.throws(() => resolveSaleUnit(product, "Cuộn", 1), /không hỗ trợ bán theo đơn vị/);
+
+  const primaryLine = createCartLine(product);
+  assert.equal(primaryLine.unit, "Cây");
+  assert.equal(primaryLine.stock, 2);
+  assert.equal(primaryLine.price, 40_000);
+  const secondaryLine = switchCartLineUnit({ ...primaryLine, quantity: 1.125 }, "Mét", product);
+  assert.equal(secondaryLine.unit, "Mét");
+  assert.equal(secondaryLine.quantity, 4.5);
+  assert.equal(secondaryLine.stock, 8);
+  assert.equal(secondaryLine.price, 10_000);
 });
 
 test("POS có bước kiểm tra chiết khấu trước khi xác nhận thanh toán", async () => {
@@ -470,7 +516,7 @@ test("kho dùng card trên điện thoại và ẩn nhà phân phối khỏi lu�
   assert.doesNotMatch(productDetails, /> Nhà phân phối/);
 });
 
-test("v2.15.0 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
+test("giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao sau khi lên v3.0", async () => {
   const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
   const reports = await readFile(new URL("../../src/pages/ReportsPage.jsx", import.meta.url), "utf8");
   const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
@@ -488,7 +534,7 @@ test("v2.15.0 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao"
   assert.doesNotMatch(excelTools, /Nhà phân phối|Điện thoại NPP/);
   assert.doesNotMatch(dashboard, /So với tuần trước|Mục tiêu tháng này|Cần nhập thêm hàng|Tổng số nhân viên/);
   assert.doesNotMatch(dashboard, /Hết hàng được ưu tiên/);
-  assert.match(sidebar, /v2\.15\.0/);
+  assert.match(sidebar, /v3\.0\.0/);
   assert.doesNotMatch(sidebar, /TABLET POS/);
   assert.doesNotMatch(printDialog, /FlowPOS sẽ căn đúng bố cục|Bố cục nhỏ gọn/);
   assert.match(printDialog, /printMessage/);
@@ -557,8 +603,8 @@ test("v2.14 chỉ dùng hoàn thành/trả hàng và đồng bộ kho, doanh thu
   assert.match(orderRoutes, /const statuses = \["Đã hoàn thành", "Đã trả hàng"\]/);
   assert.match(orderRoutes, /status: "Đã hoàn thành"/);
   assert.match(orderRoutes, /const returning = status === "Đã trả hàng"/);
-  assert.match(orderRoutes, /stock: \{ increment: item\.quantity \}/);
-  assert.match(orderRoutes, /stock: \{ decrement: item\.quantity \}/);
+  assert.match(orderRoutes, /stock: \{ increment: item\.baseQuantity \}/);
+  assert.match(orderRoutes, /stock: \{ decrement: item\.baseQuantity \}/);
   assert.match(orderRoutes, /totalSpent: Math\.max\(0, customer\.totalSpent - current\.total\)/);
   assert.match(orderRoutes, /revenueAdjusted: true/);
   assert.doesNotMatch(orderRoutes, /const statuses = \[[^\]]*Đang giao/);

@@ -10,15 +10,21 @@ import { HttpError } from "../utils/http-error.js";
 import { calculateProductPricing } from "../utils/pricing.js";
 import { fillMissingProductSkus } from "../utils/product-sku.js";
 import { writeAudit } from "../services/audit.service.js";
+import { publicProduct } from "../utils/product.js";
+import { roundBaseQuantity } from "../utils/units.js";
 
 const router = Router();
 
+const stockQuantity = z.coerce.number().finite().min(0).max(10_000_000).transform(roundBaseQuantity);
+const receiptQuantity = z.coerce.number().finite().min(0.001).max(1_000_000).transform(roundBaseQuantity);
 const receiptItemSchema = z.object({
   productId: z.string().trim().optional().nullable(),
   sku: z.string().trim().max(40).optional().default("").transform((value) => value.toUpperCase()).refine((value) => !value || value.length >= 2, "Mã sản phẩm phải có ít nhất 2 ký tự."),
   name: z.string().trim().min(2).max(160),
   category: z.string().trim().min(2).max(80),
   unit: z.string().trim().min(1).max(30),
+  secondaryUnit: z.string().trim().max(30).optional().nullable().transform((value) => value || null),
+  conversionFactor: z.union([z.coerce.number().finite().min(0.001).max(1_000_000).transform(roundBaseQuantity), z.null()]).optional().default(null),
   supplierName: z.string().trim().max(160).optional().nullable().transform((value) => value || "Chưa cập nhật"),
   supplierPhone: z.string().trim().max(30).optional().nullable().transform((value) => value || null),
   listPrice: z.union([z.coerce.number().int().min(1).max(2_000_000_000), z.null()]).optional().default(null),
@@ -26,8 +32,13 @@ const receiptItemSchema = z.object({
   purchasePrice: z.coerce.number().int().min(0).max(2_000_000_000),
   saleDiscountPercent: z.union([z.null(), z.coerce.number().min(0).max(100)]).optional().default(null),
   price: z.coerce.number().int().min(0).max(2_000_000_000),
-  minStock: z.coerce.number().int().min(0).max(10_000_000),
-  quantity: z.coerce.number().int().min(1).max(1_000_000),
+  minStock: stockQuantity,
+  quantity: receiptQuantity,
+}).superRefine((value, context) => {
+  const hasUnit = Boolean(value.secondaryUnit);
+  const hasFactor = value.conversionFactor !== null;
+  if (hasUnit !== hasFactor) context.addIssue({ code: "custom", path: [hasUnit ? "conversionFactor" : "secondaryUnit"], message: "Đơn vị quy đổi và hệ số phải được nhập cùng nhau." });
+  if (hasUnit && value.secondaryUnit.toLocaleLowerCase("vi") === value.unit.toLocaleLowerCase("vi")) context.addIssue({ code: "custom", path: ["secondaryUnit"], message: "Đơn vị quy đổi phải khác đơn vị chính." });
 });
 
 const receiptSchema = z.object({
@@ -91,6 +102,8 @@ router.post("/", authenticate, authorizePermission(PERMISSIONS.INVENTORY_UPDATE)
             name: item.name,
             category: item.category,
             unit: item.unit,
+            secondaryUnit: item.secondaryUnit,
+            conversionFactor: item.conversionFactor,
             supplierName: item.supplierName,
             supplierPhone: item.supplierPhone,
             ...pricing,
@@ -108,6 +121,8 @@ router.post("/", authenticate, authorizePermission(PERMISSIONS.INVENTORY_UPDATE)
             name: item.name,
             category: item.category,
             unit: item.unit,
+            secondaryUnit: item.secondaryUnit,
+            conversionFactor: item.conversionFactor,
             supplierName: item.supplierName,
             supplierPhone: item.supplierPhone,
             ...pricing,
@@ -143,10 +158,10 @@ router.post("/", authenticate, authorizePermission(PERMISSIONS.INVENTORY_UPDATE)
       action: "STOCK_RECEIVE",
       entityType: "StockReceipt",
       entityId: receipt.id,
-      details: { total: input.items.length, quantity: input.items.reduce((sum, item) => sum + item.quantity, 0), created, updated },
+      details: { total: input.items.length, quantity: roundBaseQuantity(input.items.reduce((sum, item) => sum + item.quantity, 0)), created, updated },
     });
 
-    return { products, summary: { total: input.items.length, created, updated } };
+    return { products: products.map(publicProduct), summary: { total: input.items.length, created, updated } };
     }, { isolationLevel: "Serializable", timeout: 30_000 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

@@ -1,15 +1,16 @@
 import { HttpError } from "./http-error.js";
 
 export function calculateDiscount(subtotal, discountType, discountValue) {
+  const safeSubtotal = Math.max(0, Math.round(Number(subtotal) || 0));
   if (discountType === "PERCENT" && discountValue > 100) {
     throw new HttpError(422, "Chiết khấu phần trăm không được vượt quá 100%.");
   }
   const discountAmount = discountType === "PERCENT"
-    ? Math.floor((subtotal * discountValue) / 100)
+    ? Math.floor((safeSubtotal * discountValue) / 100)
     : discountType === "AMOUNT"
-      ? Math.min(discountValue, subtotal)
+      ? Math.min(discountValue, safeSubtotal)
       : 0;
-  return { discountAmount, total: subtotal - discountAmount };
+  return { discountAmount, total: safeSubtotal - discountAmount };
 }
 
 export function calculateOrderTotals(lines, discountType, discountValue) {
@@ -27,13 +28,13 @@ export function calculateOrderTotals(lines, discountType, discountValue) {
 }
 
 export function calculateAdjustedOrderLine(product, item) {
-  const quantity = item.quantity;
-  const salePrice = product.price;
+  const quantity = Number(item.quantity);
+  const salePrice = Number(product.price);
   const priceReference = item.priceReference === "LIST_PRICE" && product.listPrice ? "LIST_PRICE" : "SALE_PRICE";
   const referencePrice = priceReference === "LIST_PRICE" ? product.listPrice : salePrice;
 
   if (item.unitPrice === undefined) {
-    const grossSubtotal = salePrice * quantity;
+    const grossSubtotal = Math.round(salePrice * quantity);
     const lineDiscount = calculateDiscount(grossSubtotal, item.discountType, item.discountValue);
     return {
       price: salePrice,
@@ -47,27 +48,27 @@ export function calculateAdjustedOrderLine(product, item) {
 
   const finalUnitPrice = item.unitPrice;
   if (finalUnitPrice < referencePrice) {
-    const discountAmount = (referencePrice - finalUnitPrice) * quantity;
+    const discountAmount = Math.round((referencePrice - finalUnitPrice) * quantity);
     const discountType = item.discountType === "PERCENT" ? "PERCENT" : "AMOUNT";
     const discountValue = discountType === "PERCENT"
       ? Math.min(100, Math.round(((referencePrice - finalUnitPrice) * 100) / referencePrice))
       : discountAmount;
     return {
       price: referencePrice,
-      grossSubtotal: referencePrice * quantity,
+      grossSubtotal: Math.round(referencePrice * quantity),
       discountType,
       discountValue,
       discountAmount,
-      subtotal: finalUnitPrice * quantity,
+      subtotal: Math.round(finalUnitPrice * quantity),
     };
   }
 
   return {
     price: finalUnitPrice,
-    grossSubtotal: finalUnitPrice * quantity,
+    grossSubtotal: Math.round(finalUnitPrice * quantity),
     discountType: "NONE",
     discountValue: 0,
     discountAmount: 0,
-    subtotal: finalUnitPrice * quantity,
+    subtotal: Math.round(finalUnitPrice * quantity),
   };
 }

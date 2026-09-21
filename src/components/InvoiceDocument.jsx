@@ -37,7 +37,8 @@ export default function InvoiceDocument({
 }) {
   const bankName = paymentSettings?.bankName?.trim() || "BIDV";
   const date = invoiceDate(order.createdAt);
-  const totalQuantity = order.items?.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0;
+  const invoiceUnits = new Set((order.items || []).map((item) => item.unit || ""));
+  const totalQuantity = invoiceUnits.size <= 1 ? order.items?.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0 : null;
 
   const normalizedPaperSize = paperSize === "A4" ? "a4" : "a5";
 
@@ -82,7 +83,7 @@ export default function InvoiceDocument({
         <td className="invoice-number invoice-strong">{money(item.subtotal ?? item.price * item.quantity)}</td>
       </tr>)}</tbody>
       <tfoot>
-        <tr><td colSpan="3" className="invoice-total-label">Tổng cộng</td><td className="invoice-number invoice-strong">{quantity(totalQuantity)}</td><td></td><td className="invoice-number invoice-grand-total">{money(order.total)}</td></tr>
+        <tr><td colSpan="3" className="invoice-total-label">Tổng cộng</td><td className="invoice-number invoice-strong">{totalQuantity === null ? "—" : quantity(totalQuantity)}</td><td></td><td className="invoice-number invoice-grand-total">{money(order.total)}</td></tr>
       </tfoot>
     </table>
 

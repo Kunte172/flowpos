@@ -15,7 +15,7 @@ export function buildInventorySuggestions(products) {
   }
   return {
     categories: unique(products.map((product) => product.category)),
-    units: unique(products.map((product) => product.unit)),
+    units: unique(products.flatMap((product) => [product.unit, product.secondaryUnit])),
     suppliers: [...suppliers.values()].sort((a, b) => a.name.localeCompare(b.name, "vi")),
   };
 }

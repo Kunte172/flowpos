@@ -5,6 +5,7 @@ import { asyncHandler } from "../middleware/async-handler.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorizePermission } from "../middleware/authorize.js";
 import { publicOrder } from "../utils/order.js";
+import { publicProduct } from "../utils/product.js";
 
 const router = Router();
 
@@ -21,17 +22,17 @@ router.get("/", authenticate, authorizePermission(PERMISSIONS.DASHBOARD_VIEW), a
 
   const revenueData = Array(12).fill(0);
   for (const order of revenueOrders) revenueData[order.createdAt.getMonth()] += order.total;
-  const lowProducts = products.filter((product) => product.isForSale && product.stock <= product.minStock).slice(0, 10);
+  const lowProducts = products.filter((product) => product.isForSale && Number(product.stock) <= Number(product.minStock)).slice(0, 10);
 
   res.json({
     totals: {
       revenue: revenue._sum.total || 0,
       orderCount,
       customers: customerCount,
-      lowStock: products.filter((product) => product.isForSale && product.stock <= product.minStock).length,
+      lowStock: products.filter((product) => product.isForSale && Number(product.stock) <= Number(product.minStock)).length,
       revenueData,
     },
-    lowProducts,
+    lowProducts: lowProducts.map(publicProduct),
     recentOrders: recentOrders.map(publicOrder),
   });
 }));

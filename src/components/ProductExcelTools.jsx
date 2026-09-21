@@ -8,6 +8,8 @@ const COLUMNS = [
   { key: "name", label: "Tên sản phẩm*", required: true },
   { key: "category", label: "Nhóm sản phẩm*", required: true },
   { key: "unit", label: "Đơn vị", required: false },
+  { key: "secondaryUnit", label: "Đơn vị bán quy đổi", required: false },
+  { key: "conversionFactor", label: "Hệ số quy đổi", required: false },
   { key: "listPrice", label: "Giá niêm yết", required: false },
   { key: "purchaseDiscountPercent", label: "CK giá nhập (%)", required: false },
   { key: "purchasePrice", label: "Giá nhập*", required: true },
@@ -23,6 +25,8 @@ const HEADER_ALIASES = {
   name: ["ten san pham", "ten san pham*", "ten vat tu"],
   category: ["nhom san pham", "nhom san pham*", "nhom", "danh muc"],
   unit: ["don vi", "don vi*", "don vi tinh"],
+  secondaryUnit: ["don vi ban quy doi", "don vi quy doi", "don vi phu"],
+  conversionFactor: ["he so quy doi", "quy doi", "so don vi quy doi"],
   listPrice: ["gia niem yet", "gia niem yet*", "gia goc"],
   purchaseDiscountPercent: ["ck gia nhap (%)", "ck gia nhap", "chiet khau gia nhap"],
   purchasePrice: ["gia nhap", "gia nhap*", "gia von"],
@@ -57,6 +61,14 @@ function parseOptionalWholeNumber(value, field, rowNumber) {
   if (String(value ?? "").trim() === "") return null;
   const result = parseWholeNumber(value, field, rowNumber);
   return result > 0 ? result : null;
+}
+
+function parseDecimal(value, field, rowNumber, { optional = false, min = 0 } = {}) {
+  const raw = String(value ?? "").trim();
+  if (!raw && optional) return null;
+  const number = Number(raw.replace(/\s/g, "").replace(",", "."));
+  if (!Number.isFinite(number) || number < min || number > 10_000_000) throw new Error(`Dòng ${rowNumber}: ${field} phải là số từ ${min.toLocaleString("vi-VN")} trở lên.`);
+  return Math.round(number * 1_000_000) / 1_000_000;
 }
 
 function parsePercent(value, field, rowNumber) {
@@ -104,11 +116,16 @@ function parseWorkbook(arrayBuffer, XLSX) {
       const name = String(row[indexes.name] ?? "").trim();
       const category = String(row[indexes.category] ?? "").trim();
       const unit = String(row[indexes.unit] ?? "").trim() || "Cái";
+      const secondaryUnit = indexes.secondaryUnit >= 0 ? String(row[indexes.secondaryUnit] ?? "").trim() : "";
+      const conversionFactor = indexes.conversionFactor >= 0 ? parseDecimal(row[indexes.conversionFactor], "hệ số quy đổi", rowNumber, { optional: true, min: 0.001 }) : null;
       const isForSale = indexes.businessStatus >= 0 ? parseBusinessStatus(row[indexes.businessStatus], rowNumber) : undefined;
       if (sku && (sku.length < 2 || sku.length > 40)) throw new Error(`Dòng ${rowNumber}: mã sản phẩm phải có 2–40 ký tự hoặc để trống.`);
       if (name.length < 2 || name.length > 160) throw new Error(`Dòng ${rowNumber}: tên sản phẩm phải có 2–160 ký tự.`);
       if (category.length < 2 || category.length > 80) throw new Error(`Dòng ${rowNumber}: nhóm sản phẩm phải có 2–80 ký tự.`);
       if (!unit || unit.length > 30) throw new Error(`Dòng ${rowNumber}: đơn vị không hợp lệ.`);
+      if (secondaryUnit && secondaryUnit.length > 30) throw new Error(`Dòng ${rowNumber}: đơn vị quy đổi dài tối đa 30 ký tự.`);
+      if (Boolean(secondaryUnit) !== Boolean(conversionFactor)) throw new Error(`Dòng ${rowNumber}: đơn vị quy đổi và hệ số phải được nhập cùng nhau.`);
+      if (secondaryUnit && normalizeText(secondaryUnit) === normalizeText(unit)) throw new Error(`Dòng ${rowNumber}: đơn vị quy đổi phải khác đơn vị chính.`);
       if (sku && seen.has(sku)) throw new Error(`Dòng ${rowNumber}: mã ${sku} bị lặp trong file.`);
       if (sku) seen.add(sku);
       products.push({
@@ -116,13 +133,15 @@ function parseWorkbook(arrayBuffer, XLSX) {
         name,
         category,
         unit,
+        secondaryUnit: secondaryUnit || null,
+        conversionFactor,
         listPrice: indexes.listPrice >= 0 ? parseOptionalWholeNumber(row[indexes.listPrice], "giá niêm yết", rowNumber) : null,
         purchaseDiscountPercent: indexes.purchaseDiscountPercent >= 0 ? parsePercent(row[indexes.purchaseDiscountPercent], "chiết khấu giá nhập", rowNumber) : 0,
         purchasePrice: parseWholeNumber(row[indexes.purchasePrice], "giá nhập", rowNumber),
         saleDiscountPercent: indexes.saleDiscountPercent >= 0 ? parsePercent(row[indexes.saleDiscountPercent], "chiết khấu giá bán", rowNumber) : 0,
         price: parseWholeNumber(row[indexes.price], "giá bán", rowNumber),
-        stock: parseWholeNumber(row[indexes.stock], "tồn kho", rowNumber),
-        minStock: parseWholeNumber(row[indexes.minStock], "tồn tối thiểu", rowNumber),
+        stock: parseDecimal(row[indexes.stock], "tồn kho", rowNumber),
+        minStock: parseDecimal(row[indexes.minStock], "tồn tối thiểu", rowNumber),
         ...(isForSale === undefined ? {} : { isForSale }),
       });
     } catch (error) {
@@ -141,6 +160,8 @@ async function exportProducts(products) {
     product.name,
     product.category,
     product.unit,
+    product.secondaryUnit || "",
+    product.conversionFactor || "",
     product.listPrice || "",
     product.purchaseDiscountPercent || 0,
     product.purchasePrice || 0,
@@ -151,7 +172,7 @@ async function exportProducts(products) {
     product.isForSale === false ? "Ngừng kinh doanh" : "Đang kinh doanh",
   ])];
   const sheet = XLSX.utils.aoa_to_sheet(data);
-  sheet["!cols"] = [{ wch: 18 }, { wch: 34 }, { wch: 22 }, { wch: 12 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 24 }];
+  sheet["!cols"] = [{ wch: 18 }, { wch: 34 }, { wch: 22 }, { wch: 12 }, { wch: 20 }, { wch: 16 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 24 }];
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, "Sản phẩm");
   XLSX.writeFile(workbook, `flowpos-san-pham-${new Date().toISOString().slice(0, 10)}.xlsx`);

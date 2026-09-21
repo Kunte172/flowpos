@@ -27,7 +27,7 @@ const UNDO_ACTIONS = Object.freeze({
 const PRODUCT_RESTORE_FIELDS = [
   "sku", "name", "category", "supplierName", "supplierPhone", "listPrice",
   "purchaseDiscountPercent", "purchasePrice", "saleDiscountPercent", "price",
-  "unit", "minStock", "isForSale",
+  "unit", "secondaryUnit", "conversionFactor", "minStock", "isForSale",
 ];
 
 function pick(source, fields) {

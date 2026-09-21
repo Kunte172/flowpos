@@ -72,7 +72,9 @@ export function buildInventoryVelocity({
         saleDays: new Set(),
         lastSaleAt: null,
       };
-      current.unitsSold += number(item.quantity);
+      // Mọi chỉ số tồn kho và tốc độ bán dùng đơn vị chính của sản phẩm.
+      // Đơn cũ chưa có baseQuantity vẫn tương thích qua quantity.
+      current.unitsSold += number(item.baseQuantity ?? item.quantity);
       current.revenue += number(item.subtotal);
       current.orderIds.add(order.id || order.code || `${order.createdAt}-${item.productId}`);
       current.saleDays.add(dayKey(order.createdAt));

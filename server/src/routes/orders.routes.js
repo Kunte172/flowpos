@@ -12,6 +12,7 @@ import { publicOrder } from "../utils/order.js";
 import { calculateAdjustedOrderLine, calculateOrderTotals } from "../utils/discounts.js";
 import { searchRelevance } from "../utils/search.js";
 import { writeAudit } from "../services/audit.service.js";
+import { resolveSaleUnit, roundSaleQuantity } from "../utils/units.js";
 
 const router = Router();
 const statuses = ["Đã hoàn thành", "Đã trả hàng"];
@@ -26,7 +27,8 @@ const checkoutSchema = z.object({
   discountValue: z.coerce.number().int().min(0).max(2_000_000_000).optional().default(0),
   items: z.array(z.object({
     productId: z.string().min(1),
-    quantity: z.coerce.number().int().min(1).max(100_000),
+    quantity: z.coerce.number().finite().min(0.001).max(100_000).transform(roundSaleQuantity),
+    unit: z.string().trim().min(1).max(30).optional(),
     unitPrice: z.coerce.number().int().min(0).max(2_000_000_000).optional(),
     priceReference: z.enum(["SALE_PRICE", "LIST_PRICE"]).optional().default("SALE_PRICE"),
     discountType: z.enum(["NONE", "PERCENT", "AMOUNT"]).optional().default("NONE"),
@@ -85,11 +87,23 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
     const productMap = new Map(products.map((product) => [product.id, product]));
     const lines = input.items.map((item) => {
       const product = productMap.get(item.productId);
-      if (product.stock < item.quantity) throw new HttpError(409, `${product.name} chỉ còn ${product.stock} ${product.unit}.`);
-      const pricing = calculateAdjustedOrderLine(product, item);
+      let selected;
+      try {
+        selected = resolveSaleUnit(product, item.unit, item.quantity);
+      } catch (error) {
+        throw new HttpError(422, error.message);
+      }
+      if (Number(product.stock) + 0.0000001 < selected.baseQuantity) {
+        throw new HttpError(409, `${product.name} chỉ còn ${selected.availableQuantity} ${selected.unit}.`);
+      }
+      const pricing = calculateAdjustedOrderLine({ ...product, price: selected.price, listPrice: selected.listPrice }, item);
       return {
         product,
-        quantity: item.quantity,
+        unit: selected.unit,
+        quantity: selected.quantity,
+        baseQuantity: selected.baseQuantity,
+        conversionFactor: selected.conversionFactor,
+        purchasePrice: selected.purchasePrice,
         ...pricing,
       };
     });
@@ -97,8 +111,8 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
 
     for (const line of lines) {
       const updated = await tx.product.updateMany({
-        where: { id: line.product.id, storeId, stock: { gte: line.quantity } },
-        data: { stock: { decrement: line.quantity } },
+        where: { id: line.product.id, storeId, stock: { gte: line.baseQuantity } },
+        data: { stock: { decrement: line.baseQuantity } },
       });
       if (updated.count !== 1) throw new HttpError(409, `Tồn kho ${line.product.name} vừa thay đổi. Vui lòng thử lại.`);
     }
@@ -143,10 +157,12 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
           create: lines.map((line) => ({
             productId: line.product.id,
             productName: line.product.name,
-            unit: line.product.unit,
-            purchasePrice: line.product.purchasePrice,
+            unit: line.unit,
+            conversionFactor: line.conversionFactor,
+            purchasePrice: line.purchasePrice,
             price: line.price,
             quantity: line.quantity,
+            baseQuantity: line.baseQuantity,
             grossSubtotal: line.grossSubtotal,
             discountType: line.discountType,
             discountValue: line.discountValue,
@@ -157,7 +173,7 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
       },
       include: { items: true },
     });
-    await writeAudit(tx, { user: req.auth.user, action: "ORDER_CREATE", entityType: "Order", entityId: createdOrder.code, details: { total, customerName, payment: input.payment, items: lines.length, quantity: lines.reduce((sum, line) => sum + line.quantity, 0), itemDiscountAmount, orderDiscountAmount: discountAmount } });
+    await writeAudit(tx, { user: req.auth.user, action: "ORDER_CREATE", entityType: "Order", entityId: createdOrder.code, details: { total, customerName, payment: input.payment, items: lines.length, quantity: lines.reduce((sum, line) => sum + line.baseQuantity, 0), itemDiscountAmount, orderDiscountAmount: discountAmount } });
     return createdOrder;
     }, { isolationLevel: "Serializable" });
   } catch (error) {
@@ -186,15 +202,15 @@ router.patch("/:code/status", authorizePermission(PERMISSIONS.ORDERS_UPDATE), as
       for (const item of current.items) {
         const result = await tx.product.updateMany({
           where: { id: item.productId, storeId: req.auth.user.storeId },
-          data: { stock: { increment: item.quantity } },
+          data: { stock: { increment: item.baseQuantity } },
         });
         if (result.count !== 1) throw new HttpError(409, `Không tìm thấy sản phẩm ${item.productName} để hoàn trả tồn kho.`);
       }
     } else {
       for (const item of current.items) {
         const result = await tx.product.updateMany({
-          where: { id: item.productId, storeId: req.auth.user.storeId, stock: { gte: item.quantity } },
-          data: { stock: { decrement: item.quantity } },
+          where: { id: item.productId, storeId: req.auth.user.storeId, stock: { gte: item.baseQuantity } },
+          data: { stock: { decrement: item.baseQuantity } },
         });
         if (result.count !== 1) throw new HttpError(409, `Không đủ tồn kho để chuyển lại hóa đơn ${current.code} sang đã hoàn thành.`);
       }

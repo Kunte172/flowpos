@@ -1,1 +1,1 @@
-export const LATEST_MIGRATION = "20260919000000_v214_order_returns";
+export const LATEST_MIGRATION = "20260921000000_v300_multi_unit_decimal";

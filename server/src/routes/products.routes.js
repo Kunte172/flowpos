@@ -9,9 +9,16 @@ import { HttpError } from "../utils/http-error.js";
 import { calculateProductPricing } from "../utils/pricing.js";
 import { fillMissingProductSkus } from "../utils/product-sku.js";
 import { writeAudit } from "../services/audit.service.js";
+import { publicProduct } from "../utils/product.js";
+import { roundBaseQuantity } from "../utils/units.js";
 
 const router = Router();
-const productSchema = z.object({
+const stockQuantity = z.coerce.number().finite().min(0).max(10_000_000).transform(roundBaseQuantity);
+const conversionFactor = z.union([
+  z.coerce.number().finite().min(0.001).max(1_000_000).transform(roundBaseQuantity),
+  z.null(),
+]).optional().default(null);
+const productFields = z.object({
   sku: z.string().trim().max(40).optional().default("").transform((value) => value.toUpperCase()).refine((value) => !value || value.length >= 2, "Mã sản phẩm phải có ít nhất 2 ký tự."),
   name: z.string().trim().min(2).max(160),
   category: z.string().trim().min(2).max(80),
@@ -22,12 +29,23 @@ const productSchema = z.object({
   purchasePrice: z.coerce.number().int().min(0).max(2_000_000_000),
   saleDiscountPercent: z.union([z.null(), z.coerce.number().min(0).max(100)]).optional().default(null),
   price: z.coerce.number().int().min(0).max(2_000_000_000),
-  stock: z.coerce.number().int().min(0).max(10_000_000),
+  stock: stockQuantity,
   unit: z.string().trim().min(1).max(30),
-  minStock: z.coerce.number().int().min(0).max(10_000_000),
+  secondaryUnit: z.string().trim().max(30).optional().nullable().transform((value) => value || null),
+  conversionFactor,
+  minStock: stockQuantity,
   isForSale: z.boolean().optional(),
 });
-const productUpdateSchema = productSchema.partial().refine(
+function validateConversion(value, context) {
+  const hasUnit = Boolean(value.secondaryUnit);
+  const hasFactor = value.conversionFactor !== null && value.conversionFactor !== undefined;
+  if (hasUnit !== hasFactor) context.addIssue({ code: "custom", path: [hasUnit ? "conversionFactor" : "secondaryUnit"], message: "Đơn vị quy đổi và hệ số phải được nhập cùng nhau." });
+  if (hasUnit && value.unit && value.secondaryUnit.toLocaleLowerCase("vi") === value.unit.toLocaleLowerCase("vi")) {
+    context.addIssue({ code: "custom", path: ["secondaryUnit"], message: "Đơn vị quy đổi phải khác đơn vị chính." });
+  }
+}
+const productSchema = productFields.superRefine(validateConversion);
+const productUpdateSchema = productFields.partial().refine(
   (value) => Object.keys(value).length > 0,
   "Không có dữ liệu sản phẩm cần cập nhật.",
 );
@@ -43,6 +61,7 @@ function productAuditSnapshot(product) {
     listPrice: product.listPrice, purchaseDiscountPercent: product.purchaseDiscountPercent,
     purchasePrice: product.purchasePrice, saleDiscountPercent: product.saleDiscountPercent,
     price: product.price, unit: product.unit, minStock: product.minStock,
+    secondaryUnit: product.secondaryUnit, conversionFactor: product.conversionFactor,
     isForSale: product.isForSale,
   };
 }
@@ -54,7 +73,7 @@ router.get("/", authorizeAnyPermission(PERMISSIONS.POS_USE, PERMISSIONS.INVENTOR
     where: { storeId: req.auth.user.storeId, isActive: true },
     orderBy: [{ category: "asc" }, { name: "asc" }],
   });
-  res.json({ products });
+  res.json({ products: products.map(publicProduct) });
 }));
 
 router.post("/", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
@@ -65,7 +84,7 @@ router.post("/", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(
     return tx.product.create({ data: { ...prepared, ...calculateProductPricing(prepared), storeId } });
   }, { isolationLevel: "Serializable" });
   await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_CREATE", entityType: "Product", entityId: product.id, details: { sku: product.sku, name: product.name } });
-  res.status(201).json({ product });
+  res.status(201).json({ product: publicProduct(product) });
 }));
 
 router.post("/import", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
@@ -117,12 +136,16 @@ router.patch("/:id", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHand
     const current = await tx.product.findFirst({ where: { id: req.params.id, storeId } });
     if (!current) throw new HttpError(404, "Không tìm thấy vật tư.");
     const [prepared] = input.sku === "" ? await fillMissingProductSkus(tx, storeId, [{ ...input }]) : [input];
+    const merged = { ...current, ...prepared };
+    const conversionIssues = [];
+    validateConversion(merged, { addIssue: (issue) => conversionIssues.push(issue) });
+    if (conversionIssues.length) throw new HttpError(422, conversionIssues[0].message);
     const pricing = calculateProductPricing({ ...current, ...prepared });
     const product = await tx.product.update({ where: { id: current.id }, data: { ...prepared, ...pricing } });
     return { product, before: productAuditSnapshot(current) };
   }, { isolationLevel: "Serializable" });
   await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_UPDATE", entityType: "Product", entityId: result.product.id, details: { sku: result.product.sku, name: result.product.name, isForSale: result.product.isForSale, before: result.before, after: productAuditSnapshot(result.product) } });
-  res.json({ product: result.product });
+  res.json({ product: publicProduct(result.product) });
 }));
 
 router.post("/:id/restore", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {
@@ -130,7 +153,7 @@ router.post("/:id/restore", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), as
   if (!current) throw new HttpError(404, "Không tìm thấy sản phẩm đã xóa.");
   const product = await prisma.product.update({ where: { id: current.id }, data: { isActive: true } });
   await writeAudit(prisma, { user: req.auth.user, action: "PRODUCT_RESTORE", entityType: "Product", entityId: product.id, details: { sku: product.sku, name: product.name } });
-  res.json({ product });
+  res.json({ product: publicProduct(product) });
 }));
 
 router.delete("/:id", authorizePermission(PERMISSIONS.PRODUCTS_MANAGE), asyncHandler(async (req, res) => {

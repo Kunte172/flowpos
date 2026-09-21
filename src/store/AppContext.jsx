@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { apiFetch } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
+import { createCartLine, refreshCartLine, roundQuantity, switchCartLineUnit } from "../utils/units";
 
 const AppContext = createContext(null);
 const emptyTotals = { revenue: 0, orderCount: 0, lowStock: 0, customers: 0, revenueData: Array(12).fill(0) };
@@ -69,19 +70,23 @@ export function AppProvider({ children }) {
       const found = current.find((item) => item.id === product.id);
       if (found) {
         return current.map((item) => item.id === product.id
-          ? { ...item, quantity: Math.min(item.quantity + 1, product.stock) }
+          ? { ...item, quantity: roundQuantity(Math.min(Number(item.quantity) + 1, Number(item.stock))) }
           : item);
       }
-      return [...current, { ...product, quantity: 1 }];
+      return [...current, createCartLine(product)];
     });
   };
 
   const changeQuantity = (id, delta) => {
     setCart((current) => current
       .map((item) => item.id === id
-        ? { ...item, quantity: Math.max(0, Math.min(item.stock, item.quantity + delta)) }
+        ? { ...item, quantity: roundQuantity(Math.max(0, Math.min(Number(item.stock), Number(item.quantity) + Number(delta)))) }
         : item)
       .filter((item) => item.quantity > 0));
+  };
+
+  const changeCartUnit = (id, unit) => {
+    setCart((current) => current.map((item) => item.id === id ? switchCartLineUnit(item, unit) : item));
   };
 
   const checkout = async ({ requestKey, customer, customerId, customerPhone, channel = "Tại quầy", payment = "QR ngân hàng", discountType = "NONE", discountValue = 0, itemDiscounts = [] }) => {
@@ -103,6 +108,7 @@ export function AppProvider({ children }) {
           return {
             productId: item.id,
             quantity: item.quantity,
+            unit: item.unit,
             unitPrice: discount.unitPrice,
             priceReference: discount.priceReference,
             discountType: discount.discountType,
@@ -166,7 +172,7 @@ export function AppProvider({ children }) {
     });
     setProducts((current) => current.map((item) => item.id === id ? product : item));
     setCart((current) => current
-      .map((item) => item.id === id ? { ...item, ...product, quantity: Math.min(item.quantity, product.stock) } : item)
+      .map((item) => item.id === id ? refreshCartLine(item, product) : item)
       .filter((item) => item.quantity > 0 && item.isForSale !== false));
     await refreshDashboard();
     return product;
@@ -228,7 +234,7 @@ export function AppProvider({ children }) {
 
   const value = useMemo(() => ({
     products, orders, customers, paymentSettings, cart, totals, loading, slowLoading, error,
-    refresh: loadData, addToCart, changeQuantity, checkout, updateOrderStatus, deleteOrder,
+    refresh: loadData, addToCart, changeQuantity, changeCartUnit, checkout, updateOrderStatus, deleteOrder,
     receiveStock, updatePaymentSettings, createProduct, updateProduct, deleteProduct, restoreProduct, importProducts,
     createCustomer, updateCustomer, deleteCustomer, restoreCustomer, saveEInvoiceDraft,
   }), [products, orders, customers, paymentSettings, cart, totals, loading, slowLoading, error, loadData]);

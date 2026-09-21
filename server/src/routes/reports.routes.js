@@ -75,12 +75,12 @@ export function buildProfitReport(orders, now = new Date()) {
           customer: order.customerName || "Khách lẻ",
           productId: item.productId || "",
           productName: item.productName || "Sản phẩm chưa xác định",
-          quantity: item.quantity,
+          quantity: Number(item.quantity),
           revenue: item.subtotal,
           createdAt: order.createdAt,
         });
       }
-      return sum + item.purchasePrice * item.quantity;
+      return sum + Math.round(item.purchasePrice * Number(item.quantity));
     }, 0);
     const values = { revenue: order.total, cost, profit: order.total - cost };
     for (const point of [dailyMap.get(dayKey(order.createdAt)), monthlyMap.get(monthKey(order.createdAt))]) {
@@ -151,7 +151,7 @@ router.get("/inventory-velocity", authenticate, authorizePermission(PERMISSIONS.
     }),
     prisma.order.findMany({
       where: { storeId, isDeleted: false, status: "Đã hoàn thành", createdAt: { gte: start } },
-      select: { id: true, code: true, createdAt: true, items: { select: { productId: true, quantity: true, subtotal: true } } },
+      select: { id: true, code: true, createdAt: true, items: { select: { productId: true, quantity: true, baseQuantity: true, subtotal: true } } },
       orderBy: { createdAt: "desc" },
       take: 50_001,
     }),
@@ -225,13 +225,13 @@ router.get("/custom", authenticate, authorizePermission(PERMISSIONS.REPORTS_VIEW
   const returnedOrders = orders.filter((order) => order.status === "Đã trả hàng");
   const revenue = completedOrders.reduce((sum, order) => sum + order.total, 0);
   const cost = includeProfit
-    ? completedOrders.reduce((sum, order) => sum + order.items.reduce((lineSum, item) => lineSum + item.purchasePrice * item.quantity, 0), 0)
+    ? completedOrders.reduce((sum, order) => sum + order.items.reduce((lineSum, item) => lineSum + Math.round(item.purchasePrice * Number(item.quantity)), 0), 0)
     : null;
   const products = new Map();
   for (const order of completedOrders) {
     for (const item of order.items) {
       const current = products.get(item.productId) || { productId: item.productId, name: item.productName, quantity: 0, revenue: 0 };
-      current.quantity += item.quantity;
+      current.quantity += Number(item.baseQuantity ?? item.quantity);
       current.revenue += item.subtotal;
       products.set(item.productId, current);
     }
@@ -264,7 +264,7 @@ router.get("/custom", authenticate, authorizePermission(PERMISSIONS.REPORTS_VIEW
         discountAmount: order.discountAmount,
         total: order.total,
         createdAt: order.createdAt,
-        items: order.items.map((item) => ({ name: item.productName, quantity: item.quantity, price: item.price, grossSubtotal: item.grossSubtotal || item.price * item.quantity, discountType: item.discountType, discountValue: item.discountValue, discountAmount: item.discountAmount, subtotal: item.subtotal })),
+        items: order.items.map((item) => ({ name: item.productName, unit: item.unit, quantity: Number(item.quantity), price: item.price, grossSubtotal: item.grossSubtotal || Math.round(item.price * Number(item.quantity)), discountType: item.discountType, discountValue: item.discountValue, discountAmount: item.discountAmount, subtotal: item.subtotal })),
       })),
     },
   });
