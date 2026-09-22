@@ -17,6 +17,8 @@ const { matchesSearchTokens, normalizeSearch, normalizeProductCode, searchReleva
 const { fillMissingProductSkus, nextProductSku } = await import("../src/utils/product-sku.js");
 const { buildProfitReport } = await import("../src/routes/reports.routes.js");
 const { buildInventoryVelocity } = await import("../src/utils/inventory-velocity.js");
+const { roundBaseQuantity, roundSaleQuantity } = await import("../src/utils/units.js");
+const { roundQuantity } = await import("../../src/utils/units.js");
 
 test("tự cấp mã SP và giữ nguyên mã sản phẩm người dùng nhập", async () => {
   assert.equal(nextProductSku([]), "SP000001");
@@ -166,7 +168,7 @@ test("API hóa đơn không làm lộ requestKey nội bộ", () => {
 });
 
 test("migration nâng cấp tính năng là mới nhất và tương thích dữ liệu cũ", async () => {
-  assert.equal(LATEST_MIGRATION, "20260919000000_v214_order_returns");
+  assert.equal(LATEST_MIGRATION, "20260922000000_v300_decimal_quantities");
   const schema = await readFile(new URL("../prisma/schema.prisma", import.meta.url), "utf8");
   const hardeningMigration = await readFile(new URL("../prisma/migrations/20260815040000_cloud_hardening/migration.sql", import.meta.url), "utf8");
   const operationsMigration = await readFile(new URL("../prisma/migrations/20260815050000_operations_upgrade/migration.sql", import.meta.url), "utf8");
@@ -177,6 +179,8 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   const itemDiscountMigration = await readFile(new URL("../prisma/migrations/20260901000000_item_discounts/migration.sql", import.meta.url), "utf8");
   const v212Migration = await readFile(new URL("../prisma/migrations/20260912000000_v212_bank_name/migration.sql", import.meta.url), "utf8");
   const v214Migration = await readFile(new URL("../prisma/migrations/20260919000000_v214_order_returns/migration.sql", import.meta.url), "utf8");
+  const v300HistoryMigration = await readFile(new URL("../prisma/migrations/20260921000000_v300_multi_unit_decimal/migration.sql", import.meta.url), "utf8");
+  const v300Migration = await readFile(new URL("../prisma/migrations/20260922000000_v300_decimal_quantities/migration.sql", import.meta.url), "utf8");
   assert.doesNotMatch(schema, /model Branch|branchId/);
   assert.match(schema, /model StockReceipt/);
   assert.match(schema, /model AuditLog/);
@@ -200,6 +204,34 @@ test("migration nâng cấp tính năng là mới nhất và tương thích dữ
   assert.match(schema, /status\s+String\s+@default\("Đã hoàn thành"\)/);
   assert.match(v214Migration, /WHEN "status" IN \('Đã hủy', 'Đã trả hàng'\) THEN 'Đã trả hàng'/);
   assert.match(v214Migration, /CHECK \("status" IN \('Đã hoàn thành', 'Đã trả hàng'\)\)/);
+  assert.match(schema, /stock\s+Decimal\s+@default\(0\)\s+@db\.Decimal\(18, 6\)/);
+  assert.match(schema, /quantity\s+Decimal\s+@db\.Decimal\(18, 6\)/);
+  assert.doesNotMatch(schema, /secondaryUnit|conversionFactor|baseQuantity/);
+  assert.match(v300HistoryMigration, /ALTER COLUMN "stock" TYPE DECIMAL\(18,6\)/);
+  assert.match(v300HistoryMigration, /ALTER COLUMN "quantity" TYPE DECIMAL\(18,3\)/);
+  assert.match(v300Migration, /DROP TRIGGER IF EXISTS "OrderItem_fill_base_quantity"/);
+  assert.match(v300Migration, /"quantity" = item\."baseQuantity"/);
+  assert.match(v300Migration, /"unit" = product\."unit"/);
+  assert.match(v300Migration, /DROP COLUMN IF EXISTS "secondaryUnit"/);
+  assert.match(v300Migration, /DROP COLUMN IF EXISTS "baseQuantity"/);
+});
+
+test("v3.0 dùng một đơn vị và tính đúng số lượng thập phân", () => {
+  assert.equal(roundSaleQuantity(1.5555), 1.556);
+  assert.equal(roundBaseQuantity(8.8750014), 8.875001);
+  assert.equal(roundQuantity(4.5004), 4.5);
+  assert.deepEqual(calculateAdjustedOrderLine({ price: 10_000, listPrice: null }, {
+    quantity: 1.5,
+    discountType: "NONE",
+    discountValue: 0,
+  }), {
+    price: 10_000,
+    grossSubtotal: 15_000,
+    discountType: "NONE",
+    discountValue: 0,
+    discountAmount: 0,
+    subtotal: 15_000,
+  });
 });
 
 test("POS có bước kiểm tra chiết khấu trước khi xác nhận thanh toán", async () => {
@@ -470,7 +502,7 @@ test("kho dùng card trên điện thoại và ẩn nhà phân phối khỏi lu�
   assert.doesNotMatch(productDetails, /> Nhà phân phối/);
 });
 
-test("v2.15.0 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao", async () => {
+test("giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao sau khi lên v3.0", async () => {
   const posPage = await readFile(new URL("../../src/pages/PosPage.jsx", import.meta.url), "utf8");
   const reports = await readFile(new URL("../../src/pages/ReportsPage.jsx", import.meta.url), "utf8");
   const inventory = await readFile(new URL("../../src/pages/InventoryPage.jsx", import.meta.url), "utf8");
@@ -488,7 +520,7 @@ test("v2.15.0 giữ chỉnh giá, báo cáo theo ngày và nhật ký nâng cao"
   assert.doesNotMatch(excelTools, /Nhà phân phối|Điện thoại NPP/);
   assert.doesNotMatch(dashboard, /So với tuần trước|Mục tiêu tháng này|Cần nhập thêm hàng|Tổng số nhân viên/);
   assert.doesNotMatch(dashboard, /Hết hàng được ưu tiên/);
-  assert.match(sidebar, /v2\.15\.0/);
+  assert.match(sidebar, /v3\.0\.0/);
   assert.doesNotMatch(sidebar, /TABLET POS/);
   assert.doesNotMatch(printDialog, /FlowPOS sẽ căn đúng bố cục|Bố cục nhỏ gọn/);
   assert.match(printDialog, /printMessage/);
@@ -507,8 +539,9 @@ test("v2.13 cập nhật Excel, VietQR, hóa đơn và chi tiết thiếu giá n
   const printCss = await readFile(new URL("../../src/index.css", import.meta.url), "utf8");
   const invoiceImage = await readFile(new URL("../../src/utils/invoiceCanvas.js", import.meta.url), "utf8");
 
-  assert.match(excelTools, /Trạng thái kinh doanh/);
-  assert.match(excelTools, /Ngừng kinh doanh/);
+  assert.match(excelTools, /label: "Trạng thái"/);
+  assert.match(excelTools, /"Ngừng" : "Bán"/);
+  assert.match(excelTools, /"dang kinh doanh"/);
   assert.match(excelTools, /isForSale === undefined \? \{\} : \{ isForSale \}/);
   assert.match(excelTools, /trim\(\) \|\| "Cái"/);
   assert.match(productForm, /unit: "Cái"/);

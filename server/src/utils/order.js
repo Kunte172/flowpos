@@ -30,12 +30,12 @@ export function publicOrder(order) {
       unit: item.unit || "",
       purchasePrice: item.purchasePrice,
       price: item.price,
-      quantity: item.quantity,
-      grossSubtotal: item.grossSubtotal || item.price * item.quantity,
+      quantity: Number(item.quantity),
+      grossSubtotal: item.grossSubtotal || Math.round(item.price * Number(item.quantity)),
       discountType: item.discountType || "NONE",
       discountValue: item.discountValue || 0,
       discountAmount: item.discountAmount || 0,
-      subtotal: item.subtotal ?? item.price * item.quantity,
+      subtotal: item.subtotal ?? Math.round(item.price * Number(item.quantity)),
     })),
   };
 }

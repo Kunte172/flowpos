@@ -9,6 +9,7 @@ import { bootstrapStore } from "../services/store-bootstrap.service.js";
 import { calculateProductPricing } from "../utils/pricing.js";
 import { fillMissingProductSkus } from "../utils/product-sku.js";
 import { writeAudit } from "../services/audit.service.js";
+import { roundBaseQuantity, roundSaleQuantity } from "../utils/units.js";
 
 const router = Router();
 
@@ -25,9 +26,9 @@ const legacyProductSchema = z.object({
   purchasePrice: z.coerce.number().int().min(0).max(2_000_000_000).default(0),
   saleDiscountPercent: z.coerce.number().min(0).max(100).default(0),
   price: z.coerce.number().int().min(0).max(2_000_000_000),
-  stock: z.coerce.number().int().min(0).max(10_000_000).default(0),
+  stock: z.coerce.number().finite().min(0).max(10_000_000).transform(roundBaseQuantity).default(0),
   unit: z.string().trim().min(1).max(30).default("Cái"),
-  minStock: z.coerce.number().int().min(0).max(10_000_000).default(0),
+  minStock: z.coerce.number().finite().min(0).max(10_000_000).transform(roundBaseQuantity).default(0),
 });
 const legacyCustomerSchema = z.object({
   id: legacyId,
@@ -45,7 +46,8 @@ const legacyOrderItemSchema = z.object({
   name: z.string().trim().max(160).optional(),
   productName: z.string().trim().max(160).optional(),
   price: z.coerce.number().int().min(0).max(2_000_000_000).default(0),
-  quantity: z.coerce.number().int().min(1).max(100_000),
+  quantity: z.coerce.number().finite().min(0.001).max(100_000).transform(roundSaleQuantity),
+  unit: z.string().trim().max(30).optional(),
 });
 const legacyOrderSchema = z.object({
   id: legacyId,
@@ -202,11 +204,12 @@ router.post("/import-local-storage", authenticate, authorizePermission(PERMISSIO
         orderItems.push({
           productId,
           productName: name,
+          unit: line.unit || "",
           purchasePrice: purchasePriceByProductId.get(productId) || 0,
           price: line.price,
           quantity: line.quantity,
-          grossSubtotal: line.price * line.quantity,
-          subtotal: line.price * line.quantity,
+          grossSubtotal: Math.round(line.price * line.quantity),
+          subtotal: Math.round(line.price * line.quantity),
         });
       }
 

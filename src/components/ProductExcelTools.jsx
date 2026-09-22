@@ -15,7 +15,7 @@ const COLUMNS = [
   { key: "price", label: "Giá bán*", required: true },
   { key: "stock", label: "Tồn kho*", required: true },
   { key: "minStock", label: "Tồn tối thiểu*", required: true },
-  { key: "businessStatus", label: "Trạng thái kinh doanh", required: false },
+  { key: "businessStatus", label: "Trạng thái", required: false },
 ];
 
 const HEADER_ALIASES = {
@@ -30,7 +30,7 @@ const HEADER_ALIASES = {
   price: ["gia ban", "gia ban*", "gia"],
   stock: ["ton kho", "ton kho*", "so luong ton"],
   minStock: ["ton toi thieu", "ton toi thieu*", "nguong ton"],
-  businessStatus: ["trang thai kinh doanh", "dung kinh doanh", "ngung kinh doanh", "trang thai ban"],
+  businessStatus: ["trang thai", "trang thai kinh doanh", "dung kinh doanh", "ngung kinh doanh", "trang thai ban"],
 };
 
 function normalizeText(value) {
@@ -59,6 +59,14 @@ function parseOptionalWholeNumber(value, field, rowNumber) {
   return result > 0 ? result : null;
 }
 
+function parseDecimal(value, field, rowNumber, { optional = false, min = 0 } = {}) {
+  const raw = String(value ?? "").trim();
+  if (!raw && optional) return null;
+  const number = Number(raw.replace(/\s/g, "").replace(",", "."));
+  if (!Number.isFinite(number) || number < min || number > 10_000_000) throw new Error(`Dòng ${rowNumber}: ${field} phải là số từ ${min.toLocaleString("vi-VN")} trở lên.`);
+  return Math.round(number * 1_000_000) / 1_000_000;
+}
+
 function parsePercent(value, field, rowNumber) {
   if (String(value ?? "").trim() === "") return 0;
   const number = Number(String(value).replace("%", "").replace(",", ".").trim());
@@ -69,9 +77,9 @@ function parsePercent(value, field, rowNumber) {
 function parseBusinessStatus(value, rowNumber) {
   const normalized = normalizeText(value);
   if (!normalized) return undefined;
-  if (["dang kinh doanh", "dang ban", "co", "true", "1"].includes(normalized)) return true;
-  if (["ngung kinh doanh", "dung kinh doanh", "ngung ban", "khong", "false", "0"].includes(normalized)) return false;
-  throw new Error(`Dòng ${rowNumber}: trạng thái kinh doanh phải là “Đang kinh doanh” hoặc “Ngừng kinh doanh”.`);
+  if (["ban", "dang kinh doanh", "dang ban", "co", "true", "1"].includes(normalized)) return true;
+  if (["ngung", "ngung kinh doanh", "dung kinh doanh", "ngung ban", "khong", "false", "0"].includes(normalized)) return false;
+  throw new Error(`Dòng ${rowNumber}: trạng thái phải là “Bán” hoặc “Ngừng”.`);
 }
 
 function mapHeaderIndexes(headerRow) {
@@ -121,8 +129,8 @@ function parseWorkbook(arrayBuffer, XLSX) {
         purchasePrice: parseWholeNumber(row[indexes.purchasePrice], "giá nhập", rowNumber),
         saleDiscountPercent: indexes.saleDiscountPercent >= 0 ? parsePercent(row[indexes.saleDiscountPercent], "chiết khấu giá bán", rowNumber) : 0,
         price: parseWholeNumber(row[indexes.price], "giá bán", rowNumber),
-        stock: parseWholeNumber(row[indexes.stock], "tồn kho", rowNumber),
-        minStock: parseWholeNumber(row[indexes.minStock], "tồn tối thiểu", rowNumber),
+        stock: parseDecimal(row[indexes.stock], "tồn kho", rowNumber),
+        minStock: parseDecimal(row[indexes.minStock], "tồn tối thiểu", rowNumber),
         ...(isForSale === undefined ? {} : { isForSale }),
       });
     } catch (error) {
@@ -148,10 +156,10 @@ async function exportProducts(products) {
     product.price,
     product.stock,
     product.minStock,
-    product.isForSale === false ? "Ngừng kinh doanh" : "Đang kinh doanh",
+    product.isForSale === false ? "Ngừng" : "Bán",
   ])];
   const sheet = XLSX.utils.aoa_to_sheet(data);
-  sheet["!cols"] = [{ wch: 18 }, { wch: 34 }, { wch: 22 }, { wch: 12 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 24 }];
+  sheet["!cols"] = [{ wch: 18 }, { wch: 34 }, { wch: 22 }, { wch: 12 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 14 }];
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, "Sản phẩm");
   XLSX.writeFile(workbook, `flowpos-san-pham-${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -231,7 +239,7 @@ export default function ProductExcelTools({ products, canManage, onImport }) {
 
       {preview && <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
         <div className="flex items-start justify-between gap-3"><div><p className="font-bold text-slate-900">{fileName}</p><p className="mt-1 text-sm text-slate-500">Thêm mới {previewCreated} · Cập nhật {previewUpdated} · Lỗi {preview.errors.length}</p></div><button type="button" onClick={() => setPreview(null)} className="rounded-lg p-1.5 text-slate-400 hover:bg-white"><X size={18} /></button></div>
-        {preview.errors.length > 0 ? <div className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"><p className="font-bold">Sửa lỗi trước khi nhập:</p><ul className="mt-2 list-disc space-y-1 pl-5">{preview.errors.slice(0, 8).map((item) => <li key={item}>{item}</li>)}</ul>{preview.errors.length > 8 && <p className="mt-2">Còn {preview.errors.length - 8} lỗi khác.</p>}</div> : <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-800">Kiểm tra kỹ số “Tồn kho”: khi xác nhận, số trong Excel sẽ trở thành số tồn mới của từng SKU. Trạng thái để trống sẽ giữ nguyên với sản phẩm cũ và mặc định “Đang kinh doanh” với sản phẩm mới.</p>}
+        {preview.errors.length > 0 ? <div className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"><p className="font-bold">Sửa lỗi trước khi nhập:</p><ul className="mt-2 list-disc space-y-1 pl-5">{preview.errors.slice(0, 8).map((item) => <li key={item}>{item}</li>)}</ul>{preview.errors.length > 8 && <p className="mt-2">Còn {preview.errors.length - 8} lỗi khác.</p>}</div> : <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-800">Kiểm tra kỹ số “Tồn kho”: khi xác nhận, số trong Excel sẽ trở thành số tồn mới của từng SKU. Trạng thái để trống sẽ giữ nguyên với sản phẩm cũ và mặc định “Bán” với sản phẩm mới.</p>}
         <button type="button" disabled={importing || preview.errors.length > 0} onClick={confirmImport} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{importing ? <Loader2 size={17} className="animate-spin" /> : <Upload size={17} />} Xác nhận nhập {preview.products.length} sản phẩm</button>
       </div>}
     </section>

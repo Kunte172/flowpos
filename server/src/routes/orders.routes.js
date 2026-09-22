@@ -12,6 +12,7 @@ import { publicOrder } from "../utils/order.js";
 import { calculateAdjustedOrderLine, calculateOrderTotals } from "../utils/discounts.js";
 import { searchRelevance } from "../utils/search.js";
 import { writeAudit } from "../services/audit.service.js";
+import { roundSaleQuantity } from "../utils/units.js";
 
 const router = Router();
 const statuses = ["Đã hoàn thành", "Đã trả hàng"];
@@ -26,7 +27,7 @@ const checkoutSchema = z.object({
   discountValue: z.coerce.number().int().min(0).max(2_000_000_000).optional().default(0),
   items: z.array(z.object({
     productId: z.string().min(1),
-    quantity: z.coerce.number().int().min(1).max(100_000),
+    quantity: z.coerce.number().finite().min(0.001).max(100_000).transform(roundSaleQuantity),
     unitPrice: z.coerce.number().int().min(0).max(2_000_000_000).optional(),
     priceReference: z.enum(["SALE_PRICE", "LIST_PRICE"]).optional().default("SALE_PRICE"),
     discountType: z.enum(["NONE", "PERCENT", "AMOUNT"]).optional().default("NONE"),
@@ -85,11 +86,16 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
     const productMap = new Map(products.map((product) => [product.id, product]));
     const lines = input.items.map((item) => {
       const product = productMap.get(item.productId);
-      if (product.stock < item.quantity) throw new HttpError(409, `${product.name} chỉ còn ${product.stock} ${product.unit}.`);
-      const pricing = calculateAdjustedOrderLine(product, item);
+      const quantity = roundSaleQuantity(item.quantity);
+      if (Number(product.stock) + 0.0000001 < quantity) {
+        throw new HttpError(409, `${product.name} chỉ còn ${Number(product.stock)} ${product.unit}.`);
+      }
+      const pricing = calculateAdjustedOrderLine(product, { ...item, quantity });
       return {
         product,
-        quantity: item.quantity,
+        unit: product.unit,
+        quantity,
+        purchasePrice: product.purchasePrice,
         ...pricing,
       };
     });
@@ -143,8 +149,8 @@ router.post("/", authorizePermission(PERMISSIONS.POS_USE), asyncHandler(async (r
           create: lines.map((line) => ({
             productId: line.product.id,
             productName: line.product.name,
-            unit: line.product.unit,
-            purchasePrice: line.product.purchasePrice,
+            unit: line.unit,
+            purchasePrice: line.purchasePrice,
             price: line.price,
             quantity: line.quantity,
             grossSubtotal: line.grossSubtotal,

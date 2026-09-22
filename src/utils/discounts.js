@@ -22,7 +22,7 @@ export function calculateAdjustedLine(item, adjustment = {}) {
   const normalized = normalizedAdjustment(item, adjustment);
   const salePrice = Math.max(0, Math.floor(Number(item.price) || 0));
   const listPrice = Math.max(0, Math.floor(Number(item.listPrice) || 0));
-  const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
+  const quantity = Math.max(0.001, Number(item.quantity) || 1);
   if (normalized.mode === "NONE") {
     return {
       ...item,
@@ -31,11 +31,11 @@ export function calculateAdjustedLine(item, adjustment = {}) {
       referencePrice: salePrice,
       finalUnitPrice: salePrice,
       price: salePrice,
-      grossSubtotal: salePrice * quantity,
+      grossSubtotal: Math.round(salePrice * quantity),
       discountType: "NONE",
       discountValue: 0,
       discountAmount: 0,
-      subtotal: salePrice * quantity,
+      subtotal: Math.round(salePrice * quantity),
       priceDifference: 0,
       isDecrease: false,
       isIncrease: false,
@@ -59,8 +59,8 @@ export function calculateAdjustedLine(item, adjustment = {}) {
   const isDecrease = finalUnitPrice < referencePrice;
   const isIncrease = finalUnitPrice > referencePrice;
   const invoiceUnitPrice = isDecrease ? referencePrice : finalUnitPrice;
-  const grossSubtotal = invoiceUnitPrice * quantity;
-  const discountAmount = isDecrease ? (referencePrice - finalUnitPrice) * quantity : 0;
+  const grossSubtotal = Math.round(invoiceUnitPrice * quantity);
+  const discountAmount = isDecrease ? Math.round((referencePrice - finalUnitPrice) * quantity) : 0;
   const discountType = isDecrease && normalized.mode === "PERCENT" ? "PERCENT" : isDecrease ? "AMOUNT" : "NONE";
   const discountValue = discountType === "PERCENT" ? Math.min(value, 100) : discountAmount;
 
@@ -75,7 +75,7 @@ export function calculateAdjustedLine(item, adjustment = {}) {
     discountType,
     discountValue,
     discountAmount,
-    subtotal: finalUnitPrice * quantity,
+    subtotal: Math.round(finalUnitPrice * quantity),
     priceDifference: finalUnitPrice - referencePrice,
     isDecrease,
     isIncrease,

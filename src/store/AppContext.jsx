@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { apiFetch } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { PERMISSIONS } from "../auth/permissions";
+import { roundQuantity } from "../utils/units";
 
 const AppContext = createContext(null);
 const emptyTotals = { revenue: 0, orderCount: 0, lowStock: 0, customers: 0, revenueData: Array(12).fill(0) };
@@ -69,17 +70,17 @@ export function AppProvider({ children }) {
       const found = current.find((item) => item.id === product.id);
       if (found) {
         return current.map((item) => item.id === product.id
-          ? { ...item, quantity: Math.min(item.quantity + 1, product.stock) }
+          ? { ...item, quantity: roundQuantity(Math.min(Number(item.quantity) + 1, Number(item.stock))) }
           : item);
       }
-      return [...current, { ...product, quantity: 1 }];
+      return [...current, { ...product, quantity: roundQuantity(Math.min(1, Number(product.stock))) }];
     });
   };
 
   const changeQuantity = (id, delta) => {
     setCart((current) => current
       .map((item) => item.id === id
-        ? { ...item, quantity: Math.max(0, Math.min(item.stock, item.quantity + delta)) }
+        ? { ...item, quantity: roundQuantity(Math.max(0, Math.min(Number(item.stock), Number(item.quantity) + Number(delta)))) }
         : item)
       .filter((item) => item.quantity > 0));
   };
@@ -166,7 +167,9 @@ export function AppProvider({ children }) {
     });
     setProducts((current) => current.map((item) => item.id === id ? product : item));
     setCart((current) => current
-      .map((item) => item.id === id ? { ...item, ...product, quantity: Math.min(item.quantity, product.stock) } : item)
+      .map((item) => item.id === id
+        ? { ...item, ...product, quantity: roundQuantity(Math.min(Number(item.quantity), Number(product.stock))) }
+        : item)
       .filter((item) => item.quantity > 0 && item.isForSale !== false));
     await refreshDashboard();
     return product;
